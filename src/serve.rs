@@ -2,9 +2,13 @@
 
 use std::{
     cmp::Reverse,
+    collections::HashMap,
     env,
     path::Path,
-    sync::{Arc, Mutex},
+    sync::{
+        Arc, Mutex,
+        atomic::{AtomicUsize, Ordering},
+    },
     thread,
     time::{Duration, Instant, SystemTime},
 };
@@ -17,6 +21,8 @@ use crate::{
     tx::{self, SOL},
 };
 
+/// Coingecko requests in flight at once while a wallet is audited.
+const FETCHERS: usize = 6;
 const INDEX: &str = include_str!("../site/index.html");
 /// The worst-case fixture of the page. Served, and reachable from the page, only with `--dev`.
 const WORST: &str = include_str!("../site/worst.json");
@@ -58,27 +64,44 @@ pub fn valid_address(s: &str) -> bool {
 /// the wallet's swap.
 pub fn audit_wallet(cg: &cg::Client, rpc: &rpc::Client, wallet: &str, days: i64, newest: Option<usize>, mut each: impl FnMut(&Audit)) -> Result<(usize, u32), String> {
     let to = SystemTime::now().duration_since(SystemTime::UNIX_EPOCH).map_err(|e| e.to_string())?.as_secs() as i64;
-    let mut signatures = cg.wallet_signatures(wallet, to - days * 86_400, to)?;
-    if let Some(newest) = newest {
-        signatures.truncate(newest);
-    }
+    let signatures = cg.wallet_signatures(wallet, to - days * 86_400, to, newest)?;
     let parsed = rpc.parsed(&signatures)?;
 
-    let mut skipped = 0;
-    for transaction in &parsed {
-        let Some(effect) = tx::effect(transaction, wallet) else {
-            skipped += 1;
-            continue;
-        };
+    let effects: Vec<tx::Effect> = parsed.iter().filter_map(|t| tx::effect(t, wallet)).collect();
+    let skipped = (parsed.len() - effects.len()) as u32;
+
+    // Every (asset, swap minute) the audits will ask for, fetched a few at a time: one after another
+    // a wallet with 40 swaps waited half a minute.
+    let mut wanted: Vec<(&str, i64)> = Vec::new();
+    for effect in &effects {
         let start = audit::minute_start(effect.timestamp);
-        let fetch = |mint: &str| -> Vec<Candle> {
-            cg.token_candles(mint, start).unwrap_or_else(|e| {
-                eprintln!("{e}");
-                Vec::new()
-            })
-        };
-        let sol = fetch(SOL);
-        each(&audit::audit(&effect, |mint| fetch(mint), &sol));
+        let mints = effect.gave.iter().chain(&effect.got).map(|a| a.mint.as_str()).chain(effect.token_side_payments.iter().map(|p| p.mint.as_str()));
+        for mint in mints.chain([SOL]).filter(|m| *m != audit::USDC && *m != audit::USDT) {
+            if !wanted.contains(&(mint, start)) {
+                wanted.push((mint, start));
+            }
+        }
+    }
+    let next = AtomicUsize::new(0);
+    let fetched: Mutex<HashMap<(&str, i64), Vec<Candle>>> = Mutex::new(HashMap::new());
+    thread::scope(|scope| {
+        for _ in 0..FETCHERS {
+            scope.spawn(|| {
+                while let Some(&(mint, start)) = wanted.get(next.fetch_add(1, Ordering::Relaxed)) {
+                    match cg.token_candles(mint, start) {
+                        Ok(candles) => drop(fetched.lock().unwrap_or_else(|p| p.into_inner()).insert((mint, start), candles)),
+                        Err(e) => eprintln!("{e}"),
+                    }
+                }
+            });
+        }
+    });
+    let fetched = fetched.into_inner().unwrap_or_else(|p| p.into_inner());
+
+    for effect in &effects {
+        let start = audit::minute_start(effect.timestamp);
+        let candles = |mint: &str| fetched.get(&(mint, start)).cloned().unwrap_or_default();
+        each(&audit::audit(effect, candles, &candles(SOL)));
     }
     Ok((signatures.len(), skipped))
 }

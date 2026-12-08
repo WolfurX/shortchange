@@ -66,8 +66,9 @@ impl Client {
         Ok(page["data"].as_array().into_iter().flatten().filter_map(|t| t.get("attributes").cloned()).collect())
     }
 
-    /// Signatures of the swaps Coingecko saw the wallet make between `from` and `to` (at most 30 days apart).
-    pub fn wallet_signatures(&self, wallet: &str, from: i64, to: i64) -> Result<Vec<String>, String> {
+    /// Signatures of the swaps Coingecko saw the wallet make between `from` and `to` (at most 30 days apart),
+    /// newest first. With `newest` the paging stops once that many are in hand: a bot's week is thousands of rows.
+    pub fn wallet_signatures(&self, wallet: &str, from: i64, to: i64, newest: Option<usize>) -> Result<Vec<String>, String> {
         let mut signatures: Vec<String> = Vec::new();
         let mut cursor: Option<String> = None;
         loop {
@@ -83,6 +84,10 @@ impl Client {
                 {
                     signatures.push(hash.to_string());
                 }
+            }
+            if let Some(newest) = newest.filter(|n| signatures.len() >= *n) {
+                signatures.truncate(newest);
+                return Ok(signatures);
             }
             match page.pointer("/meta/next_cursor").and_then(Value::as_str).filter(|c| !c.is_empty()) {
                 Some(next) => cursor = Some(next.to_string()),
