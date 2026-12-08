@@ -118,6 +118,8 @@ fn stale_or_missing_reference_gives_no_verdict() {
     let old = |age: i64| vec![Candle { ts: start - age, low: 0.0004, high: 0.0005, close: 0.00045 }];
     assert!(audit::audit(&effect, |_| old(240), &sol).costs.is_none());
     assert!(audit::audit(&effect, |_| Vec::new(), &sol).costs.is_none());
+    assert_eq!(audit::audit(&effect, |_| Vec::new(), &sol).verdict(), "no_reference");
+    assert_eq!(audit::audit(&effect, |_| old(180), &sol).verdict(), "one_sided");
     assert!(audit::audit(&effect, |_| old(180), &sol).costs.is_some());
     // The candle of the swap minute itself is not a reference.
     assert!(audit::audit(&effect, |_| old(0), &sol).costs.is_none());
@@ -129,4 +131,72 @@ fn stale_or_missing_reference_gives_no_verdict() {
 fn fewer_than_two_asset_changes_is_not_the_swap() {
     let fixture = load("2kyuWhpu");
     assert!(tx::effect(&fixture["transaction"], "11111111111111111111111111111111").is_none());
+}
+
+/// gave (after), got (after), cost_after_usd, cost_after_pct, floor_pct, verdict, SOL after-reference,
+/// token after-reference: worked by hand in PLAN.md.
+const AFTER: [(&str, [f64; 7], &str); 6] = [
+    ("2kyuWhpu", [50.210713, 51.941672, -1.730959, -3.4474, -3.4474, 61.47735020576691, 0.05915394731878091], "in_line"),
+    ("5qn9rjGa", [15.343096, 14.805373, 0.537723, 3.5047, 1.4457, 61.36771983642207, 0.00043041814136886], "in_line"),
+    ("28ks6t9a", [62.356199, 69.820886, -7.464688, -11.9710, -11.9710, 62.287371196771616, 0.000010496824709655098], "in_line"),
+    ("xxqZjQeN", [12.325439, 12.136818, 0.188621, 1.5303, 0.5221, 61.6111646084276, 0.000455557351790626], "in_line"),
+    ("ffSXtqqE", [111.384801, 107.146641, 4.238160, 3.8050, 1.6173, 59.120291476818096, 0.0002718050258151605], "in_line"),
+    ("2M8TSiZ5", [472.220833, 457.835322, 14.385511, 3.0464, 3.0464, 59.037462357828524, 0.0002799532163748617], "off_market"),
+];
+
+#[test]
+fn after_references_and_floor() {
+    for (name, e, verdict) in AFTER {
+        let (_, audit) = run(name);
+        let c = audit.costs.as_ref().expect("a verdict");
+        let a = c.after.as_ref().expect("an after side");
+        close(a.gave_usd, e[0], &format!("{name} gave after"));
+        close(a.got_usd, e[1], &format!("{name} got after"));
+        close(a.cost_usd, e[2], &format!("{name} cost_after_usd"));
+        close(a.cost_pct, e[3], &format!("{name} cost_after_pct"));
+        close(c.floor_pct.unwrap(), e[4], &format!("{name} floor_pct"));
+        assert_eq!(audit.verdict(), verdict, "{name}");
+        let sol = audit.after_references.iter().find(|r| r.mint == SOL).expect("SOL after-reference");
+        assert!((sol.close - e[5]).abs() < 1e-12, "{name} SOL after: {}", sol.close);
+        let token = audit.after_references.iter().find(|r| r.mint != SOL).expect("token after-reference");
+        assert!((token.close - e[6]).abs() < 1e-15, "{name} token after: {}", token.close);
+
+        let json = audit.to_json();
+        assert_eq!(json["verdict"], verdict);
+        close(json["costs"]["cost_after_pct"].as_f64().unwrap(), e[3], "json cost_after_pct");
+        close(json["costs"]["floor_pct"].as_f64().unwrap(), e[4], "json floor_pct");
+    }
+}
+
+/// Without the rows after the swap minute a fixture has costs but no after figures and no floor.
+#[test]
+fn without_after_rows_it_is_one_sided() {
+    for (name, ..) in AFTER {
+        let fixture = load(name);
+        let wallet = fixture["wallet"].as_str().unwrap();
+        let effect = tx::effect(&fixture["transaction"], wallet).unwrap();
+        let start = audit::minute_start(effect.timestamp);
+        let upto = |rows: &Value| audit::candles(rows).into_iter().filter(|c| c.ts <= start).collect::<Vec<_>>();
+        let tokens = &fixture["coingecko_minute_candles"];
+        let sol = upto(&fixture["sol_reference"]["candles"]);
+        let audit = audit::audit(&effect, |mint| upto(&tokens[mint]), &sol);
+        let c = audit.costs.as_ref().expect("costs");
+        assert!(c.after.is_none() && c.floor_pct.is_none(), "{name}");
+        assert_eq!(audit.verdict(), "one_sided", "{name}");
+        let json = audit.to_json();
+        assert_eq!(json["verdict"], "one_sided");
+        assert!(json["costs"]["floor_pct"].is_null());
+    }
+}
+
+#[test]
+fn payments_carry_usd_when_there_are_costs() {
+    let (_, audit) = run("28ks6t9a");
+    let json = audit.to_json();
+    let usd: Vec<f64> = json["side_payments"].as_array().unwrap().iter().map(|p| p["usd"].as_f64().unwrap()).collect();
+    close(usd.iter().sum::<f64>(), 0.689201, "side payments usd");
+    let (_, audit) = run("ffSXtqqE");
+    close(audit.to_json()["token_side_payments"][0]["usd"].as_f64().unwrap(), 0.535733, "token side payment usd");
+    let (_, audit) = run("5qn9rjGa");
+    close(audit.to_json()["tips"][0]["usd"].as_f64().unwrap(), 0.000257, "tip usd");
 }

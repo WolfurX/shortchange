@@ -134,6 +134,17 @@ A fixture with its after rows removed gives `one_sided`.
   136.510573; fee account `8Xn4YW9vTrW3MXkLdT2vbxd3ykcpMQK5iy9RuD146H6y` swaps 2, wallets 1, total_usd 0.597211,
   median_share_pct 0.4959 (tolerance 0.001). With K = 2 the fee account list is empty.
 
+### Slice 2 result (2026-12-08)
+- One run over 20 trending pools: 380 swaps picked, 275 audited, 250 with costs (184 wallets, 34,197 USD), 25
+  without a reference, 8 one-sided, 12 off market of 242 two-sided. Median cost 1.31%, 1.61% of volume (side
+  payments 0.20%, shortfall 1.40%). The ledger's totals match a recount of the file done outside the code.
+- 105 of 380 (28%) are skipped as `not_the_senders_swap`: the address Coingecko gives as sender has fewer than
+  two asset changes (relayed or program-held funds). Skips are written to the ledger with the reason so a later
+  run does not pick them again. Finding the real owner in those transactions is open.
+- Routers seen: Jupiter v6 96 swaps (cost 1.13% of volume), `DF1ow4ts...` 27 (1.90%, side payments 0.41%),
+  `6Vo3245e...` 25, `proVF4pM...` 19, `pAMMBay6...` 15, `B3111yJC...` 8, `FLASHX8D...` 8 (side payments 1.17%).
+  Fee accounts seen from 3+ wallets: five that take between 0.33% and 0.50% of the trade.
+
 ## Slice 1: files
 `Cargo.toml` (edition 2024; `serde_json` with `float_roundtrip`, `ureq` 3 with `json`; nothing else unless
 needed), `src/lib.rs`, `src/tx.rs` (parsed transaction to W's effect: gave, got, network fee, tips, side

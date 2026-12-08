@@ -1,18 +1,25 @@
-use std::{env, process::ExitCode, time::SystemTime};
+use std::{env, path::PathBuf, process::ExitCode, time::SystemTime};
 
 use shortchange::{
     audit::{self, Candle},
-    cg, rpc,
+    cg, ledger, rpc, sample,
     tx::{self, SOL},
 };
 
 const USAGE: &str = "usage:
-  shortchange audit <wallet> [--days 7]    one JSON audit per swap of the wallet, one per line (at most 30 days)";
+  shortchange audit <wallet> [--days 7]    one JSON audit per swap of the wallet, one per line (at most 30 days)
+  shortchange sample [--pools 10] [--per-pool 10] [--ledger data/ledger.jsonl]
+                                           audit recent swaps of trending pools and append them to the ledger file
+  shortchange ledger [--ledger data/ledger.jsonl] [--min-wallets 3]
+                                           cost per router program and fee account, as one JSON object";
+const LEDGER: &str = "data/ledger.jsonl";
 
 fn main() -> ExitCode {
     let args: Vec<String> = env::args().skip(1).collect();
     let result = match args.first().map(String::as_str) {
         Some("audit") => run(&args[1..]),
+        Some("sample") => run_sample(&args[1..]),
+        Some("ledger") => run_ledger(&args[1..]),
         _ => Err(USAGE.to_string()),
     };
     match result {
@@ -69,5 +76,41 @@ fn run(args: &[String]) -> Result<(), String> {
         signatures.len(),
         audited - verdicts
     );
+    Ok(())
+}
+
+/// The value after `--flag`, parsed, and at least `min`.
+fn number(it: &mut std::slice::Iter<String>, flag: &str, min: usize) -> Result<usize, String> {
+    it.next().and_then(|v| v.parse().ok()).filter(|n| *n >= min).ok_or(format!("{flag} takes a number of at least {min}"))
+}
+
+fn run_sample(args: &[String]) -> Result<(), String> {
+    let (mut pools, mut per_pool, mut ledger) = (10, 10, PathBuf::from(LEDGER));
+    let mut it = args.iter();
+    while let Some(arg) = it.next() {
+        match arg.as_str() {
+            "--pools" => pools = number(&mut it, "--pools", 1)?,
+            "--per-pool" => per_pool = number(&mut it, "--per-pool", 1)?,
+            "--ledger" => ledger = it.next().map(PathBuf::from).ok_or("--ledger takes a path")?,
+            _ => return Err(USAGE.to_string()),
+        }
+    }
+    let cg = cg::Client::from_env()?;
+    let rpc = rpc::Client::from_env()?;
+    eprintln!("{}", sample::run(&cg, &rpc, pools, per_pool, &ledger)?);
+    Ok(())
+}
+
+fn run_ledger(args: &[String]) -> Result<(), String> {
+    let (mut min_wallets, mut path) = (3, PathBuf::from(LEDGER));
+    let mut it = args.iter();
+    while let Some(arg) = it.next() {
+        match arg.as_str() {
+            "--min-wallets" => min_wallets = number(&mut it, "--min-wallets", 1)?,
+            "--ledger" => path = it.next().map(PathBuf::from).ok_or("--ledger takes a path")?,
+            _ => return Err(USAGE.to_string()),
+        }
+    }
+    println!("{}", ledger::aggregate(&ledger::read(&path)?, min_wallets));
     Ok(())
 }

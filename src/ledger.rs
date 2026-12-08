@@ -1,0 +1,140 @@
+//! The ledger: what swaps cost per router program and per fee account, from the sampler's JSONL file.
+
+use std::{fs, path::Path};
+
+use serde_json::{Map, Value, json};
+
+/// Programs every swap runs through whatever the router: they say nothing about who routed it.
+const INFRASTRUCTURE: [&str; 5] = [
+    "11111111111111111111111111111111",
+    "ComputeBudget111111111111111111111111111111",
+    "ATokenGPvbdGVxr1b2hvZbsiqW5xWH25efTNsLJA8knL",
+    "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA",
+    "TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb",
+];
+
+/// Hand-checked names of programs and fee accounts. Nothing is named that is not in this file.
+const LABELS: &str = include_str!("../labels.json");
+
+/// The records of a ledger file, one JSON object per line.
+pub fn read(path: &Path) -> Result<Vec<Value>, String> {
+    let text = fs::read_to_string(path).map_err(|e| format!("{}: {e}", path.display()))?;
+    text.lines()
+        .enumerate()
+        .filter(|(_, l)| !l.trim().is_empty())
+        .map(|(i, l)| serde_json::from_str(l).map_err(|e| format!("{} line {}: {e}", path.display(), i + 1)))
+        .collect()
+}
+
+fn median(mut values: Vec<f64>) -> Option<f64> {
+    values.sort_by(f64::total_cmp);
+    let n = values.len();
+    match n {
+        0 => None,
+        _ if n % 2 == 1 => Some(values[n / 2]),
+        _ => Some((values[n / 2 - 1] + values[n / 2]) / 2.0),
+    }
+}
+
+fn distinct(records: &[&Value]) -> usize {
+    let mut wallets: Vec<&str> = records.iter().filter_map(|r| r["wallet"].as_str()).collect();
+    wallets.sort_unstable();
+    wallets.dedup();
+    wallets.len()
+}
+
+/// The figures every row carries, over records that have costs.
+fn stats(records: &[&Value]) -> Map<String, Value> {
+    let sum = |key: &str| records.iter().filter_map(|r| r["costs"][key].as_f64()).sum::<f64>();
+    let volume = sum("gave_usd");
+    let share = |key: &str| if volume > 0.0 { json!(sum(key) / volume * 100.0) } else { Value::Null };
+    let mut row = Map::new();
+    row.insert("swaps".into(), records.len().into());
+    row.insert("wallets".into(), distinct(records).into());
+    row.insert("volume_usd".into(), volume.into());
+    row.insert("median_cost_pct".into(), median(records.iter().filter_map(|r| r["costs"]["cost_pct"].as_f64()).collect()).into());
+    row.insert("cost_share_pct".into(), share("cost_usd"));
+    row.insert("side_payment_share_pct".into(), share("side_payments_usd"));
+    row.insert("shortfall_share_pct".into(), share("execution_shortfall_usd"));
+    row.insert("two_sided".into(), records.iter().filter(|r| r["costs"]["floor_pct"].is_number()).count().into());
+    row.insert("off_market".into(), records.iter().filter(|r| r["verdict"] == "off_market").count().into());
+    row
+}
+
+/// The first program of a record that is not infrastructure.
+fn router(record: &Value) -> Option<&str> {
+    record["programs"].as_array()?.iter().filter_map(Value::as_str).find(|p| !INFRASTRUCTURE.contains(p))
+}
+
+/// Every side payment of a record (SOL and token) as (receiver, usd).
+fn side_payments(record: &Value) -> Vec<(&str, f64)> {
+    ["side_payments", "token_side_payments"]
+        .iter()
+        .flat_map(|key| record[*key].as_array().into_iter().flatten())
+        .filter_map(|p| Some((p["receiver"].as_str()?, p["usd"].as_f64()?)))
+        .collect()
+}
+
+/// `totals`, `routers` and `fee_accounts` of the records. Only records with costs count; a fee account is
+/// listed when `min_wallets` distinct wallets paid it.
+pub fn aggregate(records: &[Value], min_wallets: usize) -> Value {
+    let labels: Value = serde_json::from_str(LABELS).unwrap_or(Value::Null);
+    let name = |group: &str, key: &str| labels[group][key].clone();
+    let counted: Vec<&Value> = records.iter().filter(|r| r["costs"].is_object()).collect();
+
+    let mut programs: Vec<(&str, Vec<&Value>)> = Vec::new();
+    for record in &counted {
+        let Some(program) = router(record) else { continue };
+        match programs.iter_mut().find(|p| p.0 == program) {
+            Some(p) => p.1.push(record),
+            None => programs.push((program, vec![record])),
+        }
+    }
+    programs.sort_by(|a, b| b.1.len().cmp(&a.1.len()).then(a.0.cmp(b.0)));
+    let routers: Vec<Value> = programs
+        .iter()
+        .map(|(program, group)| {
+            let mut row = stats(group);
+            row.insert("program".into(), json!(program));
+            row.insert("name".into(), name("programs", program));
+            Value::Object(row)
+        })
+        .collect();
+
+    // Per receiver: the swaps that paid it, each with the USD paid and its share of what the wallet gave.
+    let mut receivers: Vec<(&str, Vec<(&Value, f64)>)> = Vec::new();
+    for record in &counted {
+        let mut paid: Vec<(&str, f64)> = Vec::new();
+        for (receiver, usd) in side_payments(record) {
+            match paid.iter_mut().find(|p| p.0 == receiver) {
+                Some(p) => p.1 += usd,
+                None => paid.push((receiver, usd)),
+            }
+        }
+        for (receiver, usd) in paid {
+            match receivers.iter_mut().find(|r| r.0 == receiver) {
+                Some(r) => r.1.push((record, usd)),
+                None => receivers.push((receiver, vec![(record, usd)])),
+            }
+        }
+    }
+    let mut fee_accounts: Vec<(&str, Vec<(&Value, f64)>)> =
+        receivers.into_iter().filter(|(_, swaps)| distinct(&swaps.iter().map(|s| s.0).collect::<Vec<_>>()) >= min_wallets).collect();
+    fee_accounts.sort_by(|a, b| b.1.len().cmp(&a.1.len()).then(a.0.cmp(b.0)));
+    let fee_accounts: Vec<Value> = fee_accounts
+        .iter()
+        .map(|(receiver, swaps)| {
+            let shares = swaps.iter().filter_map(|(r, usd)| Some(usd / r["costs"]["gave_usd"].as_f64().filter(|g| *g > 0.0)? * 100.0)).collect();
+            json!({
+                "receiver": receiver,
+                "name": name("fee_accounts", receiver),
+                "swaps": swaps.len(),
+                "wallets": distinct(&swaps.iter().map(|s| s.0).collect::<Vec<_>>()),
+                "total_usd": swaps.iter().map(|s| s.1).sum::<f64>(),
+                "median_share_pct": median(shares),
+            })
+        })
+        .collect();
+
+    json!({"totals": Value::Object(stats(&counted)), "routers": routers, "fee_accounts": fee_accounts})
+}

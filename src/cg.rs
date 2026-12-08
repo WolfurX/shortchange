@@ -4,7 +4,7 @@ use std::time::Duration;
 
 use serde_json::Value;
 
-use crate::audit::{Candle, candles};
+use crate::audit::{Candle, MAX_AGE_S, candles};
 use crate::tx::SOL;
 
 const BASE: &str = "https://pro-api.coingecko.com/api/v3";
@@ -37,19 +37,33 @@ impl Client {
         response.body_mut().read_json().map_err(|e| format!("{path}: {e}"))
     }
 
-    /// The minute candles of `mint` that opened at or before `before_ts`, the last three.
-    pub fn token_candles(&self, mint: &str, before_ts: i64) -> Result<Vec<Candle>, String> {
+    /// The minute candles of `mint` around the swap minute that starts at `start`: seven candles ending at
+    /// `start + 180`, which holds the reference before the swap and the first candle after it.
+    pub fn token_candles(&self, mint: &str, start: i64) -> Result<Vec<Candle>, String> {
+        let before_ts = start + MAX_AGE_S;
         let path = if mint == SOL {
-            format!("{SOLANA}/pools/{SOL_POOL}/ohlcv/minute?before_timestamp={before_ts}&limit=3&currency=usd&token={SOL}")
+            format!("{SOLANA}/pools/{SOL_POOL}/ohlcv/minute?before_timestamp={before_ts}&limit=7&currency=usd&token={SOL}")
         } else {
-            format!("{SOLANA}/tokens/{mint}/ohlcv/minute?before_timestamp={before_ts}&limit=3&currency=usd")
+            format!("{SOLANA}/tokens/{mint}/ohlcv/minute?before_timestamp={before_ts}&limit=7&currency=usd")
         };
         Ok(candles(self.get(&path)?.pointer("/data/attributes/ohlcv_list").unwrap_or(&Value::Null)))
     }
 
     /// SOL in USD from the SOL/USDC pool.
-    pub fn sol_candles(&self, before_ts: i64) -> Result<Vec<Candle>, String> {
-        self.token_candles(SOL, before_ts)
+    pub fn sol_candles(&self, start: i64) -> Result<Vec<Candle>, String> {
+        self.token_candles(SOL, start)
+    }
+
+    /// Addresses of the trending pools, in Coingecko's order.
+    pub fn trending_pools(&self) -> Result<Vec<String>, String> {
+        let page = self.get(&format!("{SOLANA}/trending_pools?page=1"))?;
+        Ok(page["data"].as_array().into_iter().flatten().filter_map(|p| p.pointer("/attributes/address").and_then(Value::as_str)).map(str::to_string).collect())
+    }
+
+    /// The `attributes` of a pool's trades of the last 24 hours (up to 300 rows).
+    pub fn pool_trades(&self, pool: &str) -> Result<Vec<Value>, String> {
+        let page = self.get(&format!("{SOLANA}/pools/{pool}/trades"))?;
+        Ok(page["data"].as_array().into_iter().flatten().filter_map(|t| t.get("attributes").cloned()).collect())
     }
 
     /// Signatures of the swaps Coingecko saw the wallet make between `from` and `to` (at most 30 days apart).
