@@ -145,6 +145,54 @@ A fixture with its after rows removed gives `one_sided`.
   `6Vo3245e...` 25, `proVF4pM...` 19, `pAMMBay6...` 15, `B3111yJC...` 8, `FLASHX8D...` 8 (side payments 1.17%).
   Fee accounts seen from 3+ wallets: five that take between 0.33% and 0.50% of the trade.
 
+## Slice 3: the site (`src/serve.rs`, `src/main.rs`, `src/lib.rs`, `src/ledger.rs`, `Cargo.toml`, `site/index.html`, `site/worst.json`, `tests/serve.rs`)
+
+`shortchange serve [--port P] [--ledger PATH]` (defaults 8795, `data/ledger.jsonl`), on `tiny_http`, binds
+127.0.0.1. Routes:
+- `GET /` and `GET /w/<wallet>`: `site/index.html` (compiled in with `include_str!`; one file, CSS and JS inline,
+  no build step, no CDN script). The page reads the path and shows the ledger or a wallet's audit.
+- `GET /api/ledger`: `ledger::summary` with K = 3, plus `sample` (`lines`, `with_costs`, `skipped`,
+  `no_reference`, `first_swap_ts`, `last_swap_ts`, the swap timestamps) and `worst`: the off-market records sorted
+  by the floor cost in USD (`floor_pct / 100 * gave_usd`), largest first, at most 20, each the full ledger record
+  plus `router` (`program`, `name`) and `floor_usd`. The file is read on every request (it grows while the
+  sampler runs).
+- `GET /api/audit?wallet=<address>`: the wallet's swaps of the last 7 days through the same path as the CLI
+  (at most the 60 newest signatures), as `{wallet, days, swaps: [audit...], totals: {the ledger row fields},
+  skipped}`. The address must be 32 to 44 base58 characters, else 400 with `{error}`. One audit runs at a time
+  (a mutex; a second request waits), and a wallet's result is kept in memory for 10 minutes. Upstream failures
+  give 502 with `{error}` and never carry a key.
+- Anything else: 404.
+- `tests/serve.rs` (no network): the worst list built from the six fixture audits holds exactly `2M8TSiZ5` with
+  `floor_usd` 14.6360 (tolerance 0.001; 3.0464% of 480.436387), and the address check accepts the fixture
+  wallets and rejects `abc`, a 45-character string and one holding `0`, `O`, `I` or `l`.
+
+The page (design read; the build follows `~/wiki/skills/ui-craft/SKILL.md`, steps 2 to 6):
+- Kind and audience: a public ledger with a lookup, for people who swap on Solana from wallet apps and trading
+  bots; judges second. Light theme, mobile first.
+- Character: blunt, exact, a little dry. World: the weights and measures office, the inspector who checks that a
+  kilo is a kilo (cool paper neutrals, ink, one accent the colour of an inspector's stamp). Not a receipt, till
+  roll or torn paper: two of Rizki's other projects own that object.
+- Signature object, the one place colour goes: the short bar. A full-width bar is what the wallet gave; the part
+  that never came back is cut from its end and hatched in the accent, split into what was taken openly (side
+  payments, tips, network fee) and the shortfall. Every router row, the totals, and each audited swap use it.
+  A negative cost (the wallet came out ahead) is a plain bar with the figure, no cut.
+- Ledger view, top to bottom: one headline in the reader's words and a wallet field with a "Check wallet"
+  button; the totals as one sentence with real figures and the short bar; routers ranked by swaps (name, or the
+  shortened program address marked as unnamed; swaps, wallets, volume, cost share with its bar, off-market
+  count); fee accounts (shortened address, swaps, wallets, median share of the trade); the worst fills, each
+  opening to its evidence (what was given and got, both reference prices with their times, the side payments
+  with receivers, the arithmetic, a link to the transaction on Solscan); a closed `<details>` at the end on how
+  it is measured, with the limits (single-pool tokens, relayed swaps skipped, names only where verified).
+- Wallet view: the address, one verdict sentence (N swaps, cost in USD and percent, how many far off market),
+  the short bar, then each swap as a row that opens to the same evidence block. States: loading (a wait of
+  seconds: indicator per the skill's loading rule), no swaps found, upstream error, invalid address.
+- Figures: USD with two decimals, percentages with two, through `Intl.NumberFormat`; tabular numerals;
+  addresses middle-truncated with the full value on tap. No count-up, no draw-in on charts; motion only where
+  the Motion gate keeps it.
+- Dev fixture: `?data=worst` makes the page read `site/worst.json` (served only when the binary runs with
+  `--dev`), built per the skill's worst-case reference: long names, a ten-digit percentage, zero routers, one
+  router, an empty wallet. The hook stays out of a release without `--dev`.
+
 ## Slice 1: files
 `Cargo.toml` (edition 2024; `serde_json` with `float_roundtrip`, `ureq` 3 with `json`; nothing else unless
 needed), `src/lib.rs`, `src/tx.rs` (parsed transaction to W's effect: gave, got, network fee, tips, side
