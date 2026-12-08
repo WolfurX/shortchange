@@ -1,0 +1,10 @@
+[package]
+name = "shortchange"
+version = "0.1.0"
+edition = "2024"
+description = "Audits Solana swaps after the fact: what a wallet gave, what it got, and how that compares with the market a minute earlier"
+
+[dependencies]
+# float_roundtrip: a price read back from a fixture or an audit line must be the number that was written.
+serde_json = { version = "1", features = ["float_roundtrip"] }
+ureq = { version = "3", features = ["json"] }

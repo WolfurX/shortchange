@@ -34,11 +34,30 @@ For wallet W and one transaction:
 - `cost_usd = gave_usd - got_usd`, `cost_pct = cost_usd / gave_usd`. Split: network fee, tips, side payments,
   and the rest as execution shortfall (pool fees, price impact, fees taken inside the route, drift).
 - No reference candle within 3 minutes before the swap: no verdict.
-- Out of scope in v1: token to token with no SOL or stablecoin side, rent for new token accounts (no fixture yet).
+- SOL sent to the wallet's own token account is rent it gets back on closing the account: listed as `rent_locked`,
+  never a cost. The wallet's token accounts are those in its balance changes and those named beside it in the
+  token transfers (temporary accounts end at zero and have no balance change). My first table counted two such
+  rents in `28ks6t9a` as side payments; the review of slice 1 and a live run caught them.
+- SOL wrapped into the wallet's own account and sent on is the swap input, and SOL that arrives wrapped and is
+  unwrapped to the wallet is the proceeds; neither is a payment. (The first build dropped such sales as "not the
+  wallet's swap": 16 of 52 transactions in a live run.)
+- A cut of the proceeds sent on in the token received (at most 5% of them) is a side payment in that token, and
+  `got` counts the proceeds gross. Cuts taken from a token the wallet only passed through stay in the shortfall.
+- Out of scope in v1: token to token with no SOL or stablecoin side.
+
+## Found while checking slice 1 (2026-12-08)
+- Live run on three public wallets, 3 days: 52 swaps, all parsed, 44 with a reference. Median cost 0.41% of what
+  the wallet gave; 1.32% of 5,201 USD in total, of which side payments 0.60% and execution shortfall 0.72%;
+  network fees under 0.01%.
+- The previous-minute close alone misjudges fast tokens: three swaps came out at +17%, +31% and -40% on coins
+  that moved that much within minutes. So a fill is called far off market only when it is worse than the market
+  both the minute before and the minute after (the price came back, as in the 2026-12-01 CASH swaps); a cost
+  that the next minute confirms is drift and is labelled so. This goes in with slice 2, because the ledger's
+  "worst fills" list is noise without it. Swaps younger than three minutes wait for their after-candle.
 
 ## Slices (each with its check)
 1. Audit engine and CLI. `shortchange audit <wallet> [--days N]` prints one JSON audit per swap.
-   Check: unit tests on the three recorded fixtures give the expected values below; one live run on a public wallet.
+   Check: unit tests on the six recorded fixtures give the expected values below; one live run on a public wallet.
 2. Sampler and ledger: every few minutes take recent swaps from trending pools, audit them, append to a JSONL
    ledger; aggregate by router program and fee account. Check: a 2-hour run, ledger totals recount from the file.
 3. Site: ledger page (cost by router and fee account, worst fills with evidence) and a wallet page.
@@ -70,7 +89,11 @@ Expected values (worked by hand from the fixture numbers, not from the code; USD
 |---|---|---|---|---|---|
 | `2kyuWhpu` (50.2 USDC for 878.076185964 tokens) | 50.210701 | network fee 0.010701 | 50.354506 | -0.143805 | -0.2864% |
 | `5qn9rjGa` (0.25 SOL for 34,397.651353 tokens) | 15.303757 | swap input 15.302594, network fee 0.000906, tip 0.000257 | 15.082510 | 0.221247 | 1.4457% |
-| `28ks6t9a` (0.99 SOL for 6,651,619.745127 tokens) | 62.606300 | swap input 61.722336, network fee 0.003149, side payments 0.880815 (four receivers, 14,127,893 lamports) | 62.523288 | 0.083011 | 0.1326% |
+| `28ks6t9a` (0.99 SOL for 6,651,619.745127 tokens) | 62.414686 | swap input 61.722336, network fee 0.003149, side payments 0.689201 (two receivers, 11,054,493 lamports); rent of 1,513,840 and 1,559,560 lamports to the wallet's own new token accounts left out | 62.523288 | -0.108602 | -0.1740% |
+| `xxqZjQeN` (0.199 SOL, wrapped first, for 26,641.691196 tokens) | 12.298797 | swap input 12.234119, network fee 0.002585, side payments 0.062093 (10,000 and 1,000,000 lamports) | 12.234588 | 0.064208 | 0.5221% |
+| `ffSXtqqE` (407,518.457198 tokens for 107.146641 USDC gross) | 108.908019 | swap input 108.288748, network fee 0.025268, side payments 0.594003 (985,203 lamports and 0.535733 USDC out of the proceeds) | 107.146641 | 1.761378 | 1.6173% |
+| `2M8TSiZ5` (1,670,007.994777 tokens for 7.754996641 SOL, received wrapped) | 480.436387 | swap input 475.727375, network fee 0.005217, side payments 4.703794 (1,916,862 lamports, and 77,549,966 lamports which is 1.00% of the proceeds) | 459.033160 | 21.403227 | 4.4550% |
 
-References used: SOL 61.40828324227616, 61.2103774985534 and 62.34579385745103; tokens 0.057346397530880756,
-0.0004384750042843364 and 0.000009399708714355322.
+References used, in table order: SOL 61.40828324227616, 61.2103774985534, 62.34579385745103, 61.47798477229396,
+59.14477413405406, 59.19192245379129; tokens 0.057346397530880756, 0.0004384750042843364, 0.000009399708714355322,
+0.00045922716986971404, 0.0002657272220520391, 0.00028486532811696923.
