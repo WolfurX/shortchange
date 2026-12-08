@@ -176,14 +176,15 @@ summary:active{background:var(--line)}
   <div id="view"></div>
   <details id="method">
     <summary>How this is measured</summary>
-    <p>Amounts come from the transaction itself: the wallet's balance changes on Solana. Everything it gave up counts (the input, the network fee, tips and side payments to third parties), and everything it received.</p>
+    <p>Amounts come from the transaction itself: the wallet's balance changes on Solana. Everything it gave up counts (the input, the network fee, tips and side payments to third parties, in SOL or in a token), and everything it received.</p>
     <p>Both sides are valued in USD at the reference: the close of the Coingecko minute candle before the swap, with SOL priced from the busiest SOL/USDC pool and USDC and USDT at 1.00. The cost is gave less got. With no candle in the 3 minutes before the swap there is no verdict.</p>
-    <p>A fast token can move more than the cost within a minute. So each swap is priced again at the first candle after it, and the floor is the smaller of the two costs. A fill is called far off market only when its floor is 3% or more.</p>
+    <p>A fast token can move more than the cost within a minute. So each swap is priced again at the first candle after it, and the floor is the smaller of the two costs. A fill is called far off market only when its floor is 3% or more. When the reference itself moved more than 10% between the two candles, the fill is not judged and stays out of the ledger.</p>
     <p>The ledger samples recent swaps from Coingecko's trending Solana pools. It groups them by router program (the first program in the transaction that is not a system or token program) and by the accounts that received side payments from 3 or more wallets.</p>
     <h3>Limits</h3>
     <ul>
       <li>On a token with a single pool, a swap's own lasting price impact shows up as the price after it, so the fill reads as in line.</li>
       <li>Swaps sent by a relayer are skipped: the sender's balances do not show the swap.</li>
+      <li>SOL sent to an account that took no token fee in the same swap counts as a side payment, even if that account lent it earlier.</li>
       <li>A router or fee account has a name only where it was checked by hand. Everything else is shown by address.</li>
       <li>A wallet check reads the last 7 days, the newest 60 transactions at most.</li>
     </ul>
@@ -286,7 +287,7 @@ summary:active{background:var(--line)}
     if (a.network_fee_lamports > 0) h += line(`Network fee, ${sol(a.network_fee_lamports)}`, c && usd(c.network_fee_usd));
     for (const p of a.tips || []) h += line(`Tip, ${sol(p.lamports)} to <span translate="no">${esc(p.receiver)}</span>`, usd(p.usd));
     for (const p of a.side_payments || []) h += line(`Side payment, ${sol(p.lamports)} to <span translate="no">${esc(p.receiver)}</span>`, usd(p.usd));
-    for (const p of a.token_side_payments || []) h += line(`Side payment out of the proceeds, ${exactF.format(p.amount)} <span translate="no">${esc(assetFull(p.mint))}</span> to <span translate="no">${esc(p.receiver)}</span>`, usd(p.usd));
+    for (const p of a.token_side_payments || []) h += line(`Side payment${(a.got || []).some((g) => g.mint === p.mint) ? ' out of the proceeds' : ''}, ${exactF.format(p.amount)} <span translate="no">${esc(assetFull(p.mint))}</span> to <span translate="no">${esc(p.receiver)}</span>`, usd(p.usd));
     if (c) h += line('Gave', usd(c.gave_usd), true);
     h += '</dl>';
 
@@ -295,6 +296,7 @@ summary:active{background:var(--line)}
     if (c) h += line('Got', usd(c.got_usd), true);
     h += '</dl>';
     for (const p of a.rent_locked || []) h += `<p>Rent of ${sol(p.lamports)} sits in the wallet's own token account and returns when it is closed. Not a cost.</p>`;
+    for (const p of a.float_returned || []) h += `<p>${sol(p.lamports)} went to <span translate="no">${esc(p.receiver)}</span>, which also took a token fee in this swap: a gas sponsor taking back the SOL it lent. Not a cost.</p>`;
 
     h += '<h3>Reference prices</h3>';
     for (const r of before) {
@@ -325,6 +327,8 @@ summary:active{background:var(--line)}
       off_market: 'Verdict: far off market. The floor is 3% or more.',
       in_line: 'Verdict: in line with the market. The floor is under 3%.',
       one_sided: 'No verdict: there is no candle after the swap yet, so no floor.',
+      unsteady_market: `No verdict: the reference moved ${ok(a.reference_move_pct) ? pct(a.reference_move_pct) : 'more than 10%'} from the minute before the swap to the minute after, too far to judge the fill.`,
+      token_for_token: 'No verdict: token for token, with no SOL or dollar side to measure against.',
     }[a.verdict] || 'No verdict: without a reference there are no costs.'}</p>`;
 
     h += '<h3>Transaction</h3>';
@@ -342,7 +346,8 @@ summary:active{background:var(--line)}
     let what = `${sides(a.gave) || 'nothing'} for ${sides(a.got) || 'nothing'}`;
     if (a.router && (named(a.router.name) || a.router.program)) what += ` through <span dir="auto" translate="no">${esc(named(a.router.name) || clip(a.router.program))}</span>`;
     let fig = '<span>not priced</span>', strip = '', flag = '';
-    if (c) {
+    if (a.verdict === 'unsteady_market') fig = '<span>not judged</span>';
+    else if (c) {
       const open = ok(c.gave_usd) && c.gave_usd > 0 ? ((c.network_fee_usd + c.tips_usd + c.side_payments_usd) / c.gave_usd) * 100 : 0;
       fig = `<span>${short(c.cost_usd)}</span><span>${pct(Math.abs(c.cost_pct))}</span>`;
       strip = bar(c.cost_pct, open);
@@ -406,7 +411,7 @@ summary:active{background:var(--line)}
     $('view').innerHTML = h;
 
     if (ok(s.lines)) {
-      $('held').textContent = `The ledger holds ${count(s.lines, 'sampled transaction', 'sampled transactions')}: ${intF.format(s.with_costs || 0)} priced, ${intF.format(s.no_reference || 0)} without a reference, ${intF.format(s.skipped || 0)} skipped.`;
+      $('held').textContent = `The ledger holds ${count(s.lines, 'sampled transaction', 'sampled transactions')}: ${intF.format(s.counted || 0)} judged, ${intF.format(s.unsteady_market || 0)} in a market that moved too far, ${intF.format(s.no_reference || 0)} without a reference, ${intF.format(s.skipped || 0)} skipped.`;
     }
   }
 

@@ -128,7 +128,8 @@ A fixture with its after rows removed gives `one_sided`.
 `shortchange ledger [--ledger PATH] [--min-wallets K]` (default K = 3) prints one JSON object:
 - `totals` and `routers[]`, each with: `swaps`, `wallets` (distinct), `volume_usd` (sum of `gave_usd`),
   `median_cost_pct`, `cost_share_pct` (sum of `cost_usd` over volume), `side_payment_share_pct`,
-  `shortfall_share_pct`, `two_sided` (swaps with a floor), `off_market`. Only records with costs count.
+  `shortfall_share_pct`, `off_market`. Only records judged `in_line` or `off_market` count (since the third
+  round below; before it every record with costs counted and a `two_sided` field said how many had a floor).
 - A swap's router is the first of its `programs` that is not infrastructure (System
   `11111111111111111111111111111111`, `ComputeBudget111111111111111111111111111111`,
   `ATokenGPvbdGVxr1b2hvZbsiqW5xWH25efTNsLJA8knL`, `TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA`,
@@ -161,7 +162,7 @@ A fixture with its after rows removed gives `one_sided`.
 127.0.0.1. Routes:
 - `GET /` and `GET /w/<wallet>`: `site/index.html` (compiled in with `include_str!`; one file, CSS and JS inline,
   no build step, no CDN script). The page reads the path and shows the ledger or a wallet's audit.
-- `GET /api/ledger`: `ledger::summary` with K = 3, plus `sample` (`lines`, `with_costs`, `skipped`,
+- `GET /api/ledger`: `ledger::summary` with K = 3, plus `sample` (`lines`, `counted`, `unsteady_market`, `skipped`,
   `no_reference`, `first_swap_ts`, `last_swap_ts`, the swap timestamps) and `worst`: the off-market records sorted
   by the floor cost in USD (`floor_pct / 100 * gave_usd`), largest first, at most 20, each the full ledger record
   plus `router` (`program`, `name`) and `floor_usd`. The file is read on every request (it grows while the
@@ -202,6 +203,49 @@ The page (design read; the build follows `~/wiki/skills/ui-craft/SKILL.md`, step
 - Dev fixture: `?data=worst` makes the page read `site/worst.json` (served only when the binary runs with
   `--dev`), built per the skill's worst-case reference: long names, a ten-digit percentage, zero routers, one
   router, an empty wallet. The hook stays out of a release without `--dev`.
+
+## Third parser round and the reference guard (2026-12-08)
+
+The second ledger (760 lines) still held 22 swaps beyond 20% either way and a router with a negative
+total. Read by hand, two causes and three gaps:
+
+- **Unsteady market.** 39 of 462 two-sided swaps sat in a window where the token's reference moved more
+  than 10% from the candle before the swap minute to the one after (`HaPNBJ...` and `4it4au...` mostly): the
+  before-cost read -20% to -69% and the after-cost about 0. Rule: `reference_move_pct` is the largest move of
+  any reference between its before and after candle; past `STEADY_PCT` = 10 the verdict is `unsteady_market`
+  (checked before `off_market`), and the ledger counts only `in_line` and `off_market`. One-sided swaps are out
+  of the ledger too, since their steadiness cannot be checked. Fixture `28ks6t9a` moved 11.6718% and is now
+  `unsteady_market`; the ledger test counts 5 swaps, 667.157661 USD (729.572347 less its 62.414686).
+- **Round trip.** `64Yg13QN`: an arbitrage loop that sent 23.737914 USDC out and got 23.632077 back read as a
+  swap of 0.19 USD at 90% cost. Rule: a wallet whose net loss of a mint is at most half of what it sent out of
+  that mint is not in a swap (`None`).
+- **Gas float.** `5dFWZkra`: `6TeBJ1...` sends the wallet 0.05 SOL in the transaction before and the swap
+  sends back what is left (48,479,423 lamports) plus 0.091149 USDC. Read as a cost this made a 1.04% swap look
+  like 8.46%. A single transaction cannot see the loan, so the rule is a proxy: SOL sent to an account that sends
+  no tokens and is paid a token fee by the wallet in the same transaction is `float_returned`, neither trade nor
+  cost. SOL to an account that sends tokens stays in the trade; SOL to any other sink is a side payment. Known
+  limit: a sponsor that takes no token fee reads as a side payment.
+- **Fee from the token given.** A send of the given token to an account that sends no tokens, at most 5% of
+  what was given, is a token side payment and comes out of `gave` (as SOL side payments do): 3.72 USDC of 372
+  in `3ouzzq92`, 0.091149 USDC in `5dFWZkra`, 120 of 60,000 `HkRQ6Q` in `5kMsxv5Y`.
+- **Wrap account passed through.** `3ouzzq92`: the route crossed the wallet's wrap account with nothing net
+  and left it open; its 1,488,440 lamports read as SOL given. The rent rule now needs a wrap account, not a
+  net wrapped flow.
+
+Hand-worked (before / after): `5dFWZkra` gave 35.442307 (fee 0.000416, side 0.441890 = 0.091149 USDC +
+18.55618 `Ai66LH`), got 35.074124, cost 0.368183, 1.0388% / 0.411923, 1.1622%, floor 1.0388, move 0.126%.
+`3ouzzq92` gave 372.079899 (swap 368.28, fee 0.020610, side 3.779289 = 3.72 USDC + 1,000,000 lamports), got
+360.744858, cost 11.335041, 3.0464% / 6.787261, 1.8241%, floor 1.8241, age 120, move 1.2607%.
+
+Cut list: a receiver is listed only when its median take is at least 0.05% of the swap (14 of 31 were dust
+at 0.001% to 0.012%). `shortchange reaudit --from OLD [--ledger NEW]` audits an older file's swaps again.
+
+Result on the same 760 sampled swaps, recounted outside the code and equal to `shortchange ledger`: 421
+counted (398 in line, 23 off market), 310 wallets, 60,169.84 USD, median cost 1.1801%, cost 1.5682% of volume
+(side payments 0.3052%, shortfall 1.2548%), range -8.47% to 13.61%; 39 unsteady, 19 one-sided, 46 without a
+reference, 36 token for token, 199 skipped. Two of the top fills checked by hand against the transaction:
+`4NXCr7XL` (149.87 USDC bought 2.19968 SOL, 68.13 USD per SOL against 59.3) and `5GDSaWuZ` (2.5% fee in USDC
+and a 7% worse token price).
 
 ## Slice 1: files
 `Cargo.toml` (edition 2024; `serde_json` with `float_roundtrip`, `ureq` 3 with `json`; nothing else unless

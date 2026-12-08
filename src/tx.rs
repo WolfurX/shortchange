@@ -65,6 +65,9 @@ pub struct Effect {
     /// SOL put into the wallet's own new token accounts. The wallet gets it back when it closes
     /// the account, so it is neither part of the trade nor a cost.
     pub rent_locked: Vec<Payment>,
+    /// SOL sent to an account the wallet also paid a token fee in this transaction: a gas sponsor
+    /// taking back what is left of the SOL it lent for the swap. Neither part of the trade nor a cost.
+    pub float_returned: Vec<Payment>,
 }
 
 /// Coingecko and Helius send amounts both bare and as strings.
@@ -156,23 +159,16 @@ pub fn effect(tx: &Value, wallet: &str) -> Option<Effect> {
             None => parties.push((party.to_string(), out, back)),
         }
     }
-    // Accounts the wallet exchanged tokens with directly.
-    let token_peers: Vec<&str> = tx["tokenTransfers"]
-        .as_array()
-        .into_iter()
-        .flatten()
-        .filter_map(|t| match (t["fromUserAccount"].as_str()?, t["toUserAccount"].as_str()?) {
-            (from, to) if from == wallet => Some(to),
-            (from, to) if to == wallet => Some(from),
-            _ => None,
-        })
-        .collect();
+    // An account that sends tokens in this transaction is a counterparty of the route; one that only
+    // receives them is a sink.
+    let sends_tokens = |account: &str| token_transfers.iter().any(|t| t["fromUserAccount"].as_str() == Some(account));
+    let paid_in_tokens = |account: &str| token_transfers.iter().any(|t| t["fromUserAccount"].as_str() == Some(wallet) && t["toUserAccount"].as_str() == Some(account));
 
     // SOL can only be proceeds if some reached the wallet: unwrapped from its own account, or sent
     // by a third party.
     let sol_arrived = wrapped_out < 0 || parties.iter().any(|(party, _, back)| *back > 0 && !own_token_accounts.contains(&party.as_str()));
 
-    let (mut tips, mut side_payments, mut rent_locked): (Vec<Payment>, Vec<Payment>, Vec<Payment>) = (Vec::new(), Vec::new(), Vec::new());
+    let (mut tips, mut side_payments, mut rent_locked, mut float_returned): (Vec<Payment>, Vec<Payment>, Vec<Payment>, Vec<Payment>) = Default::default();
     for (receiver, out, back) in parties {
         if out == 0 {
             continue;
@@ -187,20 +183,25 @@ pub fn effect(tx: &Value, wallet: &str) -> Option<Effect> {
         } else if TIP_ACCOUNTS.contains(&receiver.as_str()) {
             sol += out - back;
             tips.push(Payment { receiver, lamports: (out - back).max(0) as u64 });
-        } else if back == 0 && !token_peers.contains(&receiver.as_str()) {
+        } else if back == 0 && !sends_tokens(&receiver) {
+            // SOL to a counterparty is the trade and stays in. A sink that is also paid a token fee
+            // here is a gas sponsor getting its float back; any other sink took a side payment.
             sol += out;
-            side_payments.push(Payment { receiver, lamports: out as u64 });
+            let list = if paid_in_tokens(&receiver) { &mut float_returned } else { &mut side_payments };
+            list.push(Payment { receiver, lamports: out as u64 });
         }
     }
 
-    // With wrapped SOL the trade is what crossed the wrap account. Anything the wallet is short of
-    // beyond that stayed in the account as rent; a closed account has already paid it back.
+    // With a wrap account the trade is what crossed it, which is nothing when the route only passed
+    // through. Anything the wallet is short of beyond that stayed in the account as rent; a closed
+    // account has already paid it back.
     let rent = -sol - wrapped_out;
-    if wrapped_out != 0 && rent > 0 && rent <= MAX_RENT {
+    if let Some(account) = own_token_accounts.iter().find(|a| holds_wrapped(a))
+        && rent > 0
+        && rent <= MAX_RENT
+    {
         sol += rent;
-        if let Some(account) = own_token_accounts.iter().find(|a| holds_wrapped(a)) {
-            rent_locked.push(Payment { receiver: account.to_string(), lamports: rent as u64 });
-        }
+        rent_locked.push(Payment { receiver: account.to_string(), lamports: rent as u64 });
     }
 
     // The parsed transaction lists a payment but not always its refund (an account opened and closed
@@ -234,6 +235,29 @@ pub fn effect(tx: &Value, wallet: &str) -> Option<Effect> {
         }
     }
 
+    // The tokens given. A wallet that is down less than half of what it sent out got the rest back:
+    // a round trip (an arbitrage loop), not a swap. A small send of the given token to a sink is a
+    // fee taken from the input, and comes out of the swap input the way SOL side payments do.
+    for (mint, raw, decimals) in changes.iter_mut().filter(|c| c.1 < 0) {
+        let scale = 10f64.powi(*decimals as i32);
+        let given = -*raw;
+        let sends: Vec<(&str, f64)> = token_transfers
+            .iter()
+            .filter(|t| t["mint"].as_str() == Some(mint.as_str()) && t["fromUserAccount"].as_str() == Some(wallet) && t["toUserAccount"].as_str() != Some(wallet))
+            .filter_map(|t| Some((t["toUserAccount"].as_str()?, t["tokenAmount"].as_f64()?)))
+            .collect();
+        if (given * 2) as f64 <= sends.iter().map(|s| s.1 * scale).sum::<f64>() {
+            return None;
+        }
+        for (receiver, amount) in sends {
+            let cut = (amount * scale).round() as i128;
+            if !sends_tokens(receiver) && cut as f64 <= given as f64 * MAX_TOKEN_CUT {
+                *raw += cut;
+                token_side_payments.push(TokenPayment { receiver: receiver.to_string(), mint: mint.clone(), amount });
+            }
+        }
+    }
+
     let mut gave = Vec::new();
     let mut got = Vec::new();
     let mut put = |mint: &str, raw: i128, decimals: u32| {
@@ -249,7 +273,6 @@ pub fn effect(tx: &Value, wallet: &str) -> Option<Effect> {
     // accounts are cuts of the proceeds.
     let mut delivered_to = None;
     if got.is_empty() {
-        let sends_tokens = |account: &str| token_transfers.iter().any(|t| t["fromUserAccount"].as_str() == Some(account));
         let mut sent: Vec<(&str, &str, f64)> = Vec::new();
         for t in token_transfers {
             let (Some(mint), Some(to), Some(amount)) = (t["mint"].as_str(), t["toUserAccount"].as_str(), t["tokenAmount"].as_f64()) else { continue };
@@ -286,5 +309,6 @@ pub fn effect(tx: &Value, wallet: &str) -> Option<Effect> {
         token_side_payments,
         delivered_to,
         rent_locked,
+        float_returned,
     })
 }

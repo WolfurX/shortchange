@@ -1,4 +1,5 @@
-//! The ledger over the six recorded swaps, built in memory. The expected numbers were worked by hand
+//! The ledger over six recorded swaps, built in memory. One of them (28ks6t9a, 62.414686 USD through
+//! FLASH) sits in a market that moved 11.67% around it, so five count. The expected numbers were worked by hand
 //! (PLAN.md); none is computed here.
 
 use std::fs;
@@ -45,9 +46,9 @@ fn router<'a>(out: &'a Value, program: &str) -> &'a Value {
 #[test]
 fn totals_and_routers() {
     let out = ledger::aggregate(&records(), 1);
-    assert_eq!(out["totals"]["swaps"], 6);
+    assert_eq!(out["totals"]["swaps"], 5);
     assert_eq!(out["totals"]["wallets"], 3);
-    close(&out["totals"]["volume_usd"], 729.572347, 0.0001, "total volume");
+    close(&out["totals"]["volume_usd"], 667.157661, 0.0001, "total volume");
 
     let jupiter = router(&out, "JUP6LkbZbjS1jKKwapdHNy74zcZ3tLUZoi5QNyVTaV4");
     assert_eq!(jupiter["name"], "Jupiter v6");
@@ -56,9 +57,9 @@ fn totals_and_routers() {
 
     let flash = router(&out, FLASH);
     assert!(flash["name"].is_null());
-    assert_eq!(flash["swaps"], 2);
+    assert_eq!(flash["swaps"], 1);
     assert_eq!(flash["wallets"], 1);
-    close(&flash["volume_usd"], 542.851073, 0.0001, "FLASH volume");
+    close(&flash["volume_usd"], 480.436387, 0.0001, "FLASH volume");
     assert_eq!(flash["off_market"], 1);
 
     let b311 = router(&out, B311);
@@ -69,7 +70,7 @@ fn totals_and_routers() {
 
     // Sorted by swaps.
     let swaps: Vec<u64> = out["routers"].as_array().unwrap().iter().map(|r| r["swaps"].as_u64().unwrap()).collect();
-    assert_eq!(swaps, [3, 2, 1]);
+    assert_eq!(swaps, [3, 1, 1]);
 }
 
 #[test]
@@ -83,14 +84,18 @@ fn fee_accounts_need_enough_wallets() {
     close(&account["total_usd"], 0.597211, 0.0001, "fee account total");
     close(&account["median_share_pct"], 0.4959, 0.001, "fee account median share");
 
+    // 10,000 lamports on a 12.30 USD swap is 0.005% of it: dust, not a cut.
+    assert!(!accounts.iter().any(|a| a["receiver"] == "Dmc9WJfdn945wXLfxGSPEseLgybS3sKxVpQi95TgjLPS"));
+
     assert!(ledger::aggregate(&records(), 2)["fee_accounts"].as_array().unwrap().is_empty());
 }
 
 #[test]
-fn records_without_costs_do_not_count() {
+fn records_without_a_verdict_on_the_price_do_not_count() {
     let mut records = records();
     records.push(json!({"wallet": "someone", "programs": [FLASH], "costs": null, "verdict": "no_reference"}));
+    records.push(json!({"wallet": "someone", "programs": [FLASH], "costs": {"gave_usd": 10.0, "cost_usd": 1.0, "cost_pct": 10.0}, "verdict": "one_sided"}));
     let out = ledger::aggregate(&records, 1);
-    assert_eq!(out["totals"]["swaps"], 6);
-    assert_eq!(router(&out, FLASH)["swaps"], 2);
+    assert_eq!(out["totals"]["swaps"], 5);
+    assert_eq!(router(&out, FLASH)["swaps"], 1);
 }

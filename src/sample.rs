@@ -56,6 +56,7 @@ struct Pick {
     pool: String,
     signature: String,
     wallet: String,
+    sampled_at: i64,
 }
 
 /// Samples up to `per_pool` swaps from each of the first `pools` trending pools and appends their audits to
@@ -92,12 +93,34 @@ pub fn run(cg: &cg::Client, rpc: &rpc::Client, pools: usize, per_pool: usize, le
                 break;
             }
             if seen.insert(signature.clone()) {
-                picks.push(Pick { pool: pool.clone(), signature, wallet });
+                picks.push(Pick { pool: pool.clone(), signature, wallet, sampled_at: now });
                 taken += 1;
             }
         }
     }
 
+    Ok(format!("{pool_count} pools, {}", audit_picks(cg, rpc, &picks, ledger)?))
+}
+
+/// Audits again every swap of the ledger file `from` (after a change to the parser or the rules) and
+/// appends the results to `ledger`, leaving out what `ledger` already holds. Returns the summary line.
+pub fn reaudit(cg: &cg::Client, rpc: &rpc::Client, from: &Path, ledger: &Path) -> Result<String, String> {
+    let seen = known_signatures(ledger)?;
+    let text = fs::read_to_string(from).map_err(|e| format!("{}: {e}", from.display()))?;
+    let picks: Vec<Pick> = text
+        .lines()
+        .filter_map(|l| serde_json::from_str::<Value>(l).ok())
+        .filter_map(|v| {
+            let text = |key: &str| v[key].as_str().map(str::to_string);
+            Some(Pick { pool: text("pool")?, signature: text("signature")?, wallet: text("wallet")?, sampled_at: v["sampled_at"].as_i64()? })
+        })
+        .filter(|p| !seen.contains(&p.signature))
+        .collect();
+    audit_picks(cg, rpc, &picks, ledger)
+}
+
+/// Fetches and audits `picks` and appends a line for each to `ledger`. Returns the counts.
+fn audit_picks(cg: &cg::Client, rpc: &rpc::Client, picks: &[Pick], ledger: &Path) -> Result<String, String> {
     let signatures: Vec<String> = picks.iter().map(|p| p.signature.clone()).collect();
     let parsed = rpc.parsed(&signatures)?;
     let by_signature: HashMap<&str, &Value> = parsed.iter().filter_map(|t| Some((t["signature"].as_str()?, t))).collect();
@@ -126,7 +149,7 @@ pub fn run(cg: &cg::Client, rpc: &rpc::Client, pools: usize, per_pool: usize, le
     }
     let mut file = OpenOptions::new().create(true).append(true).open(ledger).map_err(|e| format!("{}: {e}", ledger.display()))?;
     let (mut audited, mut with_costs, mut skipped) = (0, 0, 0);
-    for pick in &picks {
+    for pick in picks {
         // A skipped swap is written down with its reason, so the next run does not pick it again
         // and the ledger can say how much of the sample it could not judge.
         let transaction = by_signature.get(pick.signature.as_str());
@@ -136,7 +159,7 @@ pub fn run(cg: &cg::Client, rpc: &rpc::Client, pools: usize, per_pool: usize, le
             Some(t) => tx::effect(t, &pick.wallet).ok_or("not_the_senders_swap"),
         };
         let (Some(transaction), Ok(effect)) = (transaction, &effect) else {
-            let line = serde_json::json!({"signature": pick.signature, "wallet": pick.wallet, "pool": pick.pool, "skipped": effect.err(), "sampled_at": now});
+            let line = serde_json::json!({"signature": pick.signature, "wallet": pick.wallet, "pool": pick.pool, "skipped": effect.err(), "sampled_at": pick.sampled_at});
             writeln!(file, "{line}").map_err(|e| format!("{}: {e}", ledger.display()))?;
             skipped += 1;
             continue;
@@ -154,16 +177,12 @@ pub fn run(cg: &cg::Client, rpc: &rpc::Client, pools: usize, per_pool: usize, le
         line["pool"] = pick.pool.clone().into();
         line["source"] = transaction["source"].clone();
         line["programs"] = programs.into();
-        line["sampled_at"] = now.into();
+        line["sampled_at"] = pick.sampled_at.into();
         writeln!(file, "{line}").map_err(|e| format!("{}: {e}", ledger.display()))?;
         audited += 1;
         with_costs += audit.costs.is_some() as u32;
     }
-    Ok(format!(
-        "{pool_count} pools, {} swaps picked, {audited} audited, {with_costs} with costs, {skipped} skipped, appended to {}",
-        picks.len(),
-        ledger.display()
-    ))
+    Ok(format!("{} swaps picked, {audited} audited, {with_costs} with costs, {skipped} skipped, appended to {}", picks.len(), ledger.display()))
 }
 
 #[cfg(test)]

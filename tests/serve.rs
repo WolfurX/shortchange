@@ -60,7 +60,8 @@ fn sample_block_counts_the_lines() {
     records.push(json!({"wallet": "someone", "timestamp": 1_796_000_000, "costs": null, "verdict": "no_reference"}));
     let sample = ledger::sample(&records);
     assert_eq!(sample["lines"], 8);
-    assert_eq!(sample["with_costs"], 6);
+    assert_eq!(sample["counted"], 5);
+    assert_eq!(sample["unsteady_market"], 1);
     assert_eq!(sample["skipped"], 1);
     assert_eq!(sample["no_reference"], 1);
     assert_eq!(sample["first_swap_ts"], 1_796_000_000);

@@ -6,6 +6,8 @@ const USAGE: &str = "usage:
   shortchange audit <wallet> [--days 7]    one JSON audit per swap of the wallet, one per line (at most 30 days)
   shortchange sample [--pools 10] [--per-pool 10] [--ledger data/ledger.jsonl]
                                            audit recent swaps of trending pools and append them to the ledger file
+  shortchange reaudit --from OLD.jsonl [--ledger data/ledger.jsonl]
+                                           audit the swaps of an older ledger file again, after a change to the rules
   shortchange ledger [--ledger data/ledger.jsonl] [--min-wallets 3]
                                            cost per router program and fee account, as one JSON object
   shortchange serve [--port 8795] [--ledger data/ledger.jsonl] [--dev]
@@ -17,6 +19,7 @@ fn main() -> ExitCode {
     let result = match args.first().map(String::as_str) {
         Some("audit") => run(&args[1..]),
         Some("sample") => run_sample(&args[1..]),
+        Some("reaudit") => run_reaudit(&args[1..]),
         Some("ledger") => run_ledger(&args[1..]),
         Some("serve") => run_serve(&args[1..]),
         _ => Err(USAGE.to_string()),
@@ -79,6 +82,23 @@ fn run_sample(args: &[String]) -> Result<(), String> {
     let cg = cg::Client::from_env()?;
     let rpc = rpc::Client::from_env()?;
     eprintln!("{}", sample::run(&cg, &rpc, pools, per_pool, &ledger)?);
+    Ok(())
+}
+
+fn run_reaudit(args: &[String]) -> Result<(), String> {
+    let (mut from, mut ledger) = (None, PathBuf::from(LEDGER));
+    let mut it = args.iter();
+    while let Some(arg) = it.next() {
+        match arg.as_str() {
+            "--from" => from = it.next().map(PathBuf::from),
+            "--ledger" => ledger = it.next().map(PathBuf::from).ok_or("--ledger takes a path")?,
+            _ => return Err(USAGE.to_string()),
+        }
+    }
+    let from = from.ok_or("reaudit takes --from, the ledger file to audit again")?;
+    let cg = cg::Client::from_env()?;
+    let rpc = rpc::Client::from_env()?;
+    eprintln!("{}", sample::reaudit(&cg, &rpc, &from, &ledger)?);
     Ok(())
 }
 

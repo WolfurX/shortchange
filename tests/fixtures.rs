@@ -120,6 +120,59 @@ fn token_for_usdc_delivered_to_another_wallet() {
     close(c.floor_pct.unwrap(), -0.7666, "floor");
 }
 
+/// A gas sponsor lent the wallet 0.05 SOL in the transaction before and takes back what is left of
+/// it, along with a fee in the token given. The SOL going back is neither trade nor cost; the USDC
+/// fee and the 1% of the proceeds sent on are side payments.
+#[test]
+fn usdc_for_token_with_a_gas_float_returned() {
+    let (effect, audit) = check("5dFWZkra", [35.442307, 0.000416, 0.0, 0.441890, 35.074124, 0.368183, 1.0388]);
+    assert_eq!(effect.gave.len(), 1);
+    assert_eq!(effect.gave[0].mint, audit::USDC);
+    close(effect.gave[0].amount, 35.0, "swap input");
+    close(effect.got[0].amount, 1855.61802, "gross proceeds");
+    assert!(effect.side_payments.is_empty());
+    assert_eq!(effect.float_returned.iter().map(|p| p.lamports).collect::<Vec<_>>(), [48_479_423]);
+    assert!(effect.float_returned[0].receiver.starts_with("6TeBJ1"));
+    assert_eq!(effect.rent_locked.iter().map(|p| p.lamports).collect::<Vec<_>>(), [1_513_840]);
+    let mut cuts: Vec<(&str, f64)> = effect.token_side_payments.iter().map(|p| (&p.receiver[..6], p.amount)).collect();
+    cuts.sort_by(|a, b| a.1.total_cmp(&b.1));
+    assert_eq!(cuts.len(), 2);
+    assert_eq!(cuts[0].0, "6TeBJ1");
+    close(cuts[0].1, 0.091149, "fee in USDC");
+    assert_eq!(cuts[1].0, "6ooVBX");
+    close(cuts[1].1, 18.55618, "cut of the proceeds");
+    assert_eq!(audit.verdict(), "in_line");
+    let json = audit.to_json();
+    assert_eq!(json["float_returned"][0]["lamports"], 48_479_423);
+}
+
+/// A 1% fee taken from the USDC given, a payment to an account outside the tip list, and a wrap
+/// account the route only passed through and left open: its rent is locked, not given.
+#[test]
+fn usdc_for_token_with_a_fee_from_the_usdc_given() {
+    let (effect, audit) = check("3ouzzq92", [372.079899, 0.020610, 0.0, 3.779289, 360.744858, 11.335041, 3.0464]);
+    assert_eq!(effect.gave.len(), 1);
+    assert_eq!(effect.gave[0].mint, audit::USDC);
+    close(effect.gave[0].amount, 368.28, "swap input");
+    assert_eq!(effect.side_payments.iter().map(|p| p.lamports).collect::<Vec<_>>(), [1_000_000]);
+    let mut rent: Vec<u64> = effect.rent_locked.iter().map(|p| p.lamports).collect();
+    rent.sort();
+    assert_eq!(rent, [1_488_440, 1_513_840]);
+    assert_eq!(effect.token_side_payments.len(), 1);
+    assert!(effect.token_side_payments[0].receiver.starts_with("DymeoW"));
+    close(effect.token_side_payments[0].amount, 3.72, "fee in USDC");
+    assert!(effect.float_returned.is_empty());
+    assert_eq!(audit.age_s, Some(120));
+}
+
+/// An arbitrage loop that came back a little short: USDC out and USDC in. What the wallet is down
+/// is a sliver of what it sent, so there is no swap to audit.
+#[test]
+fn a_round_trip_that_lost_a_little_is_not_a_swap() {
+    let fixture = load("64Yg13QN");
+    assert!(tx::effect(&fixture["transaction"], fixture["wallet"].as_str().unwrap()).is_none());
+}
+
 /// Token for token: no SOL leg, and two listed SOL payments that the wallet's balance shows never
 /// left it are dropped.
 #[test]
@@ -128,7 +181,11 @@ fn token_for_token_without_a_sol_leg() {
     let effect = tx::effect(&fixture["transaction"], fixture["wallet"].as_str().unwrap()).unwrap();
     assert_eq!(effect.gave.len(), 1);
     assert!(effect.gave[0].mint.starts_with("HkRQ6Q"));
-    close(effect.gave[0].amount, 60_000.0, "gave");
+    // 60,000 left the wallet: 59,880 into the pool and 120 (0.2%) to an account that sends nothing.
+    close(effect.gave[0].amount, 59_880.0, "swap input");
+    assert_eq!(effect.token_side_payments.len(), 1);
+    assert!(effect.token_side_payments[0].receiver.starts_with("6Gfahm"));
+    close(effect.token_side_payments[0].amount, 120.0, "fee in the token given");
     assert_eq!(effect.got.len(), 1);
     assert!(effect.got[0].mint.starts_with("FZqdw6"));
     close(effect.got[0].amount, 138_328.326046, "got");
@@ -177,14 +234,30 @@ fn fewer_than_two_asset_changes_is_not_the_swap() {
 
 /// gave (after), got (after), cost_after_usd, cost_after_pct, floor_pct, verdict, SOL after-reference,
 /// token after-reference: worked by hand in PLAN.md.
-const AFTER: [(&str, [f64; 7], &str); 6] = [
+const AFTER: [(&str, [f64; 7], &str); 8] = [
     ("2kyuWhpu", [50.210713, 51.941672, -1.730959, -3.4474, -3.4474, 61.47735020576691, 0.05915394731878091], "in_line"),
     ("5qn9rjGa", [15.343096, 14.805373, 0.537723, 3.5047, 1.4457, 61.36771983642207, 0.00043041814136886], "in_line"),
-    ("28ks6t9a", [62.356199, 69.820886, -7.464688, -11.9710, -11.9710, 62.287371196771616, 0.000010496824709655098], "in_line"),
+    ("28ks6t9a", [62.356199, 69.820886, -7.464688, -11.9710, -11.9710, 62.287371196771616, 0.000010496824709655098], "unsteady_market"),
     ("xxqZjQeN", [12.325439, 12.136818, 0.188621, 1.5303, 0.5221, 61.6111646084276, 0.000455557351790626], "in_line"),
     ("ffSXtqqE", [111.384801, 107.146641, 4.238160, 3.8050, 1.6173, 59.120291476818096, 0.0002718050258151605], "in_line"),
     ("2M8TSiZ5", [472.220833, 457.835322, 14.385511, 3.0464, 3.0464, 59.037462357828524, 0.0002799532163748617], "off_market"),
+    ("5dFWZkra", [35.441865, 35.029942, 0.411923, 1.1622, 1.0388, 59.29692963128877, 0.018877776525755077], "in_line"),
+    ("3ouzzq92", [372.080087, 365.292826, 6.787261, 1.8241, 1.8241, 59.4284018373787, 0.0004148775225470723], "in_line"),
 ];
+
+/// How far the token's reference moved from the candle before the swap minute to the one after, in
+/// percent: the closes read off the fixture files by hand. Past 10 there is no verdict on the price.
+#[test]
+fn reference_move_decides_whether_the_market_held_still() {
+    for (name, expected) in [("28ks6t9a", 11.6718), ("2kyuWhpu", 3.1520), ("5qn9rjGa", 1.8375), ("xxqZjQeN", 0.7991), ("ffSXtqqE", 2.2872), ("2M8TSiZ5", 1.7244), ("3ouzzq92", 1.2607)] {
+        let (_, audit) = run(name);
+        let moved = audit.reference_move_pct().expect("both references");
+        assert!((moved - expected).abs() <= 0.001, "{name}: {moved} vs {expected}");
+        assert!((audit.to_json()["reference_move_pct"].as_f64().unwrap() - expected).abs() <= 0.001);
+    }
+    let (_, audit) = run("28ks6t9a");
+    assert_eq!(audit.verdict(), "unsteady_market");
+}
 
 #[test]
 fn after_references_and_floor() {

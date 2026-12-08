@@ -43,7 +43,7 @@ fn distinct(records: &[&Value]) -> usize {
     wallets.len()
 }
 
-/// The figures every row carries, over records that have costs.
+/// The figures every row carries, over records with a verdict on the price.
 fn stats(records: &[&Value]) -> Map<String, Value> {
     let sum = |key: &str| records.iter().filter_map(|r| r["costs"][key].as_f64()).sum::<f64>();
     let volume = sum("gave_usd");
@@ -56,10 +56,12 @@ fn stats(records: &[&Value]) -> Map<String, Value> {
     row.insert("cost_share_pct".into(), share("cost_usd"));
     row.insert("side_payment_share_pct".into(), share("side_payments_usd"));
     row.insert("shortfall_share_pct".into(), share("execution_shortfall_usd"));
-    row.insert("two_sided".into(), records.iter().filter(|r| r["costs"]["floor_pct"].is_number()).count().into());
     row.insert("off_market".into(), records.iter().filter(|r| r["verdict"] == "off_market").count().into());
     row
 }
+
+/// A receiver whose typical take is under this share of the swap is collecting dust, not a cut.
+const MIN_SHARE_PCT: f64 = 0.05;
 
 /// The first program of a record that is not infrastructure.
 fn router(record: &Value) -> Option<&str> {
@@ -75,12 +77,13 @@ fn side_payments(record: &Value) -> Vec<(&str, f64)> {
         .collect()
 }
 
-/// `totals`, `routers` and `fee_accounts` of the records. Only records with costs count; a fee account is
-/// listed when `min_wallets` distinct wallets paid it.
+/// `totals`, `routers` and `fee_accounts` of the records. Only records judged `in_line` or `off_market`
+/// count: the rest have no reference on both sides, or one that moved too far; a fee account is
+/// listed when `min_wallets` distinct wallets paid it and its median take is at least `MIN_SHARE_PCT`.
 pub fn aggregate(records: &[Value], min_wallets: usize) -> Value {
     let labels: Value = serde_json::from_str(LABELS).unwrap_or(Value::Null);
     let name = |group: &str, key: &str| labels[group][key].clone();
-    let counted: Vec<&Value> = records.iter().filter(|r| r["costs"].is_object()).collect();
+    let counted: Vec<&Value> = records.iter().filter(|r| r["verdict"] == "in_line" || r["verdict"] == "off_market").collect();
 
     let mut programs: Vec<(&str, Vec<&Value>)> = Vec::new();
     for record in &counted {
@@ -123,16 +126,17 @@ pub fn aggregate(records: &[Value], min_wallets: usize) -> Value {
     fee_accounts.sort_by(|a, b| b.1.len().cmp(&a.1.len()).then(a.0.cmp(b.0)));
     let fee_accounts: Vec<Value> = fee_accounts
         .iter()
-        .map(|(receiver, swaps)| {
+        .filter_map(|(receiver, swaps)| {
             let shares = swaps.iter().filter_map(|(r, usd)| Some(usd / r["costs"]["gave_usd"].as_f64().filter(|g| *g > 0.0)? * 100.0)).collect();
-            json!({
+            let median_share_pct = median(shares).filter(|share| *share >= MIN_SHARE_PCT)?;
+            Some(json!({
                 "receiver": receiver,
                 "name": name("fee_accounts", receiver),
                 "swaps": swaps.len(),
                 "wallets": distinct(&swaps.iter().map(|s| s.0).collect::<Vec<_>>()),
                 "total_usd": swaps.iter().map(|s| s.1).sum::<f64>(),
-                "median_share_pct": median(shares),
-            })
+                "median_share_pct": median_share_pct,
+            }))
         })
         .collect();
 
@@ -144,7 +148,8 @@ pub fn sample(records: &[Value]) -> Value {
     let timestamps = || records.iter().filter_map(|r| r["timestamp"].as_i64());
     json!({
         "lines": records.len(),
-        "with_costs": records.iter().filter(|r| r["costs"].is_object()).count(),
+        "counted": records.iter().filter(|r| r["verdict"] == "in_line" || r["verdict"] == "off_market").count(),
+        "unsteady_market": records.iter().filter(|r| r["verdict"] == "unsteady_market").count(),
         "skipped": records.iter().filter(|r| r["skipped"].is_string()).count(),
         "no_reference": records.iter().filter(|r| r["verdict"] == "no_reference").count(),
         "first_swap_ts": timestamps().min(),

@@ -62,6 +62,10 @@ pub struct Reference {
 /// A swap that costs this much or more against both the minute before and the minute after is far off market.
 pub const OFF_MARKET_PCT: f64 = 3.0;
 
+/// A reference that moved more than this from the candle before the swap minute to the one after
+/// says too little about the price at the swap: no verdict, and the swap stays out of the ledger.
+pub const STEADY_PCT: f64 = 10.0;
+
 /// The same sums as `Costs` with every asset valued at its after-reference.
 #[derive(Debug, Clone, PartialEq)]
 pub struct After {
@@ -200,7 +204,14 @@ pub fn audit(effect: &Effect, tokens: impl Fn(&str) -> Vec<Candle>, sol: &[Candl
 }
 
 impl Audit {
-    /// `token_for_token` (not priced in v1), `no_reference`, `one_sided` (before only), `off_market` or `in_line`.
+    /// The largest move of a reference from before the swap minute to after it, in percent.
+    pub fn reference_move_pct(&self) -> Option<f64> {
+        let moved = |before: &Reference| Some((self.after_references.iter().find(|a| a.mint == before.mint)?.close / before.close - 1.0).abs() * 100.0);
+        self.references.iter().filter_map(moved).max_by(f64::total_cmp)
+    }
+
+    /// `token_for_token` (not priced in v1), `no_reference`, `one_sided` (before only), `unsteady_market`,
+    /// `off_market` or `in_line`.
     pub fn verdict(&self) -> &'static str {
         let e = &self.effect;
         if !e.gave.iter().chain(&e.got).any(|a| a.mint == SOL || a.mint == USDC || a.mint == USDT) {
@@ -209,6 +220,7 @@ impl Audit {
         match self.costs.as_ref().map(|c| c.floor_pct) {
             None => "no_reference",
             Some(None) => "one_sided",
+            Some(Some(_)) if self.reference_move_pct().is_some_and(|m| m > STEADY_PCT) => "unsteady_market",
             Some(Some(floor)) if floor >= OFF_MARKET_PCT => "off_market",
             Some(Some(_)) => "in_line",
         }
@@ -252,10 +264,12 @@ impl Audit {
             }).collect::<Vec<_>>(),
             "delivered_to": e.delivered_to,
             "rent_locked": payments(&e.rent_locked),
+            "float_returned": payments(&e.float_returned),
             "stablecoins_at": 1.0,
             "references": reference(&self.references),
             "after_references": reference(&self.after_references),
             "reference_age_s": self.age_s,
+            "reference_move_pct": self.reference_move_pct(),
             "verdict": self.verdict(),
             "costs": self.costs.as_ref().map(|c| json!({
                 "gave_usd": c.gave_usd,
