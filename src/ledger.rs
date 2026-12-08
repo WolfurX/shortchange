@@ -138,3 +138,39 @@ pub fn aggregate(records: &[Value], min_wallets: usize) -> Value {
 
     json!({"totals": Value::Object(stats(&counted)), "routers": routers, "fee_accounts": fee_accounts})
 }
+
+/// What the file holds: its lines, how many could be judged, and the first and last swap in it.
+pub fn sample(records: &[Value]) -> Value {
+    let timestamps = || records.iter().filter_map(|r| r["timestamp"].as_i64());
+    json!({
+        "lines": records.len(),
+        "with_costs": records.iter().filter(|r| r["costs"].is_object()).count(),
+        "skipped": records.iter().filter(|r| r["skipped"].is_string()).count(),
+        "no_reference": records.iter().filter(|r| r["verdict"] == "no_reference").count(),
+        "first_swap_ts": timestamps().min(),
+        "last_swap_ts": timestamps().max(),
+    })
+}
+
+/// The off-market records by their floor cost in USD, largest first, at most `limit`: each the whole
+/// record plus `router` (`program`, `name`) and `floor_usd`.
+pub fn worst(records: &[Value], limit: usize) -> Vec<Value> {
+    let labels: Value = serde_json::from_str(LABELS).unwrap_or(Value::Null);
+    let mut listed: Vec<(f64, &Value)> = records
+        .iter()
+        .filter(|r| r["verdict"] == "off_market")
+        .filter_map(|r| Some((r["costs"]["floor_pct"].as_f64()? / 100.0 * r["costs"]["gave_usd"].as_f64()?, r)))
+        .collect();
+    listed.sort_by(|a, b| b.0.total_cmp(&a.0));
+    listed
+        .into_iter()
+        .take(limit)
+        .map(|(floor_usd, record)| {
+            let program = router(record);
+            let mut row = record.clone();
+            row["router"] = json!({"program": program, "name": program.map_or(Value::Null, |p| labels["programs"][p].clone())});
+            row["floor_usd"] = json!(floor_usd);
+            row
+        })
+        .collect()
+}

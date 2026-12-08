@@ -1,0 +1,1427 @@
+{
+ "ledger": {
+  "totals": {
+   "swaps": 1284,
+   "wallets": 1,
+   "volume_usd": 12345678.9,
+   "median_cost_pct": -3,
+   "cost_share_pct": 142,
+   "side_payment_share_pct": 0.30000000000000004,
+   "shortfall_share_pct": 141.7,
+   "two_sided": 1000,
+   "off_market": 1
+  },
+  "routers": [
+   {
+    "swaps": 1000000,
+    "wallets": 12345,
+    "volume_usd": 12345678.9,
+    "median_cost_pct": 1234567890.12,
+    "cost_share_pct": 1234567890.12,
+    "side_payment_share_pct": 1.119999885559082,
+    "shortfall_share_pct": 1234567889.0,
+    "two_sided": 1000000,
+    "off_market": 1284,
+    "program": "vsBtYPXrUchQDc2QSSGu7B47ZNviPoVQSJL5K5FaYTsU",
+    "name": "Aleksandra Wi\u015bniewska-Kowalczyk Liquidity Aggregation Router v12 (legacy, approved by legal)"
+   },
+   {
+    "swaps": 1,
+    "wallets": 1,
+    "volume_usd": 0.02,
+    "median_cost_pct": 0,
+    "cost_share_pct": 0,
+    "side_payment_share_pct": 0,
+    "shortfall_share_pct": 0,
+    "two_sided": 1,
+    "off_market": 0,
+    "program": "Uu2mybeGMNW2W8U97gE2RpRh4w2qMTBeHWRWZPDDZtWy",
+    "name": null
+   },
+   {
+    "swaps": 2,
+    "wallets": 2,
+    "volume_usd": 1284,
+    "median_cost_pct": -42.5,
+    "cost_share_pct": -42.5,
+    "side_payment_share_pct": 0.5,
+    "shortfall_share_pct": -43,
+    "two_sided": 2,
+    "off_market": 0,
+    "program": "HSs7iRRWdpSy6XnqgDhpzXhpJrQHJQSwe1dyhB5MhXd",
+    "name": "J"
+   },
+   {
+    "swaps": 12,
+    "wallets": 3,
+    "volume_usd": 0.30000000000000004,
+    "median_cost_pct": 0.30000000000000004,
+    "cost_share_pct": 0.30000000000000004,
+    "side_payment_share_pct": 0.20000000000000004,
+    "shortfall_share_pct": 0.1,
+    "two_sided": 12,
+    "off_market": 0,
+    "program": "ACPAR6D1kSQMpuyFSi9vs7XDLHNyxAG5AjsN45L7iXFt",
+    "name": "<script>alert(1)</script> &amp; **bold** Q3 Board Deck \u2014 FINAL"
+   },
+   {
+    "swaps": 40,
+    "wallets": 39,
+    "volume_usd": 4908.53,
+    "median_cost_pct": 3.21,
+    "cost_share_pct": 3.21,
+    "side_payment_share_pct": 2.01,
+    "shortfall_share_pct": 1.2,
+    "two_sided": 40,
+    "off_market": 1,
+    "program": "ikATMBNR3snUu82XK1LGoyVbqgPHGvCYBSF3SrodNpjT",
+    "name": "\u0646\u0648\u0631 \u0627\u0644\u0647\u062f\u0649 \u0639\u0628\u062f \u0627\u0644\u0631\u062d\u0645\u0646"
+   },
+   {
+    "swaps": 41,
+    "wallets": 40,
+    "volume_usd": 3723.93,
+    "median_cost_pct": 1.178,
+    "cost_share_pct": 1.178,
+    "side_payment_share_pct": 0.5069999999999999,
+    "shortfall_share_pct": 0.671,
+    "two_sided": 41,
+    "off_market": 0,
+    "program": "jmQYbKYShDryEFZK3Ah6BrnCrJc9bHVuyC3abyS6AbP3",
+    "name": "\ud83d\udc69\ud83c\udffd\u200d\ud83d\udcbb Priya"
+   },
+   {
+    "swaps": 29,
+    "wallets": 27,
+    "volume_usd": 6313.93,
+    "median_cost_pct": 4.1348,
+    "cost_share_pct": 4.1348,
+    "side_payment_share_pct": 0.08050000000000068,
+    "shortfall_share_pct": 4.0543,
+    "two_sided": 29,
+    "off_market": 2,
+    "program": "11111111111111111111111111111111",
+    "name": "   "
+   },
+   {
+    "swaps": 22,
+    "wallets": 1,
+    "volume_usd": 0,
+    "median_cost_pct": null,
+    "cost_share_pct": null,
+    "side_payment_share_pct": null,
+    "shortfall_share_pct": null,
+    "two_sided": 22,
+    "off_market": 0,
+    "program": "ZqDZ948Ly5sz3G8ZEkAMEKe4T25n5WQ8DKpUXiSDKXth",
+    "name": "\u738b\u79c0\u82f1"
+   },
+   {
+    "swaps": 20,
+    "wallets": 11,
+    "volume_usd": 2560.84,
+    "median_cost_pct": 99.99784044847665,
+    "cost_share_pct": 99.99784044847665,
+    "side_payment_share_pct": 0.09784044847664575,
+    "shortfall_share_pct": 99.9,
+    "two_sided": 20,
+    "off_market": 3,
+    "program": "oX3A4zJsQ7xHj6P5ZvjpozoC5hCGau2AW56PG3Sf35qY",
+    "name": "\u0110\u1eb7ng Th\u1ecb Ng\u1ecdc H\u00e2n"
+   },
+   {
+    "swaps": 17,
+    "wallets": 1,
+    "volume_usd": 5289.86,
+    "median_cost_pct": 100,
+    "cost_share_pct": 100,
+    "side_payment_share_pct": 100,
+    "shortfall_share_pct": 0,
+    "two_sided": 17,
+    "off_market": 0,
+    "program": "xmwVd52PihqxTv6Tn1YYm5deD1yqeG8SqdNtgpWQWHvb",
+    "name": "Benachrichtigungseinstellungen"
+   },
+   {
+    "swaps": 14,
+    "wallets": 13,
+    "volume_usd": 0.06,
+    "median_cost_pct": -5033102814.3,
+    "cost_share_pct": -5033102814.3,
+    "side_payment_share_pct": 100.0,
+    "shortfall_share_pct": -5033102914.3,
+    "two_sided": 14,
+    "off_market": 0,
+    "program": "zfZ4hrsAaZAogDBZqJWrQWDZVJGtFq4o37AK5u4b5yU",
+    "name": null
+   }
+  ],
+  "fee_accounts": [
+   {
+    "receiver": "pgqoHUwTETKYeLkjV5mYpCUDUngGUsXxxrfXwocnNZoV",
+    "name": "Senior Product Design Engineer, Platform Infrastructure fee wallet",
+    "swaps": 1284,
+    "wallets": 1000000,
+    "total_usd": 12345678.9,
+    "median_share_pct": 142
+   },
+   {
+    "receiver": "11111111111111111111111111111111",
+    "name": null,
+    "swaps": 1,
+    "wallets": 1,
+    "total_usd": 0,
+    "median_share_pct": 0
+   },
+   {
+    "receiver": "Xzq8Ab3ojegeELfu6udWGQNmkSuU2uaYFLar77vPBDQk",
+    "name": null,
+    "swaps": 3,
+    "wallets": 3,
+    "total_usd": null,
+    "median_share_pct": null
+   },
+   {
+    "receiver": "4JshKk491Mbhrw6yWvLAdghvNjPcAFPv42tfYEqMmuE",
+    "name": "J",
+    "swaps": 5,
+    "wallets": 4,
+    "total_usd": 0.004240101046853003,
+    "median_share_pct": 0.30000000000000004
+   },
+   {
+    "receiver": "8ocoEpTevqxhznXqgDkWcoBxYHjHp4KK7L6HvDZg4JWi",
+    "name": null,
+    "swaps": 8,
+    "wallets": 8,
+    "total_usd": 1284,
+    "median_share_pct": 1234567890.12
+   }
+  ],
+  "sample": {
+   "lines": 1284,
+   "with_costs": 1000,
+   "skipped": 284,
+   "no_reference": 0,
+   "first_swap_ts": 1796576119,
+   "last_swap_ts": 1796696562
+  },
+  "worst": [
+   {
+    "signature": "f5mvmUsyvDH7hGAP733cQaGTk9QtrhuEG7PSsvuu1rZYcX8aeyAydYRMKgwhrGiozGUXR1qXkcajGvwmRGySHVWF",
+    "wallet": "gVJcZt8tSxcszFcHPCBHCGHLthDzUyX72P8LHMF3LSrm",
+    "timestamp": 1796695777,
+    "gave": [
+     {
+      "mint": "q28eWtGqXmoadoB36vL9Mu7vkTzxrrPeVsMUQpzmFquu",
+      "amount": 12345678.901234567
+     },
+     {
+      "mint": "So11111111111111111111111111111111111111112",
+      "amount": 0.30000000000000004
+     }
+    ],
+    "got": [
+     {
+      "mint": "mrNvzSC9fgNeSKS6fmwuwQdjz852hLGkVp53xZzw3cEq",
+      "amount": 1000000
+     },
+     {
+      "mint": "V58dpxn1hyD8XaGsnZRZKmyq1QWyvnFmgqanrXzxjMJ",
+      "amount": 1e-09
+     },
+     {
+      "mint": "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v",
+      "amount": 1284
+     }
+    ],
+    "network_fee_lamports": 5000,
+    "tips": [
+     {
+      "receiver": "JibX3euFLcbBVWW1UFRgRXvGhJJSATi1tTsKovqnepY7",
+      "lamports": 1000000,
+      "usd": 0.0593
+     },
+     {
+      "receiver": "dxVmT2dx6NDbUGf6t68FKPVdZL49Gy2ow2CCgAs2KZdT",
+      "lamports": 1,
+      "usd": 0.0
+     }
+    ],
+    "side_payments": [
+     {
+      "receiver": "yP683eqGp3NDFV78zLqFn9caMmBTYqY9Z39mLHazM8fL",
+      "lamports": 1488440,
+      "usd": 0.0883
+     },
+     {
+      "receiver": "DoXu1sKXnh1uJGoCLv4dJNbyXHFNohNbqBP3povKZMFv",
+      "lamports": 2976880,
+      "usd": 0.1766
+     },
+     {
+      "receiver": "ze6Q5GWML9cDHNGuaa1M3JRiDZETt66KVvQyF1teFdfW",
+      "lamports": 4465320,
+      "usd": 0.2649
+     },
+     {
+      "receiver": "MvT4yWTNFNvbbikZGMadvXy7BZBb3Pt9ErSB1S53kV5q",
+      "lamports": 5953760,
+      "usd": 0.3532
+     },
+     {
+      "receiver": "4ZMx1YZKySNVsCCkf5nJt1sugJTyTJxNgnnSG2mxrFUu",
+      "lamports": 7442200,
+      "usd": 0.4415
+     },
+     {
+      "receiver": "hYY5FBk9RDJieitS3LQwp96MsyKnrYFQX3CHToBmxKaq",
+      "lamports": 8930640,
+      "usd": 0.5298
+     },
+     {
+      "receiver": "qnB3pwZjERztTxVa6iwW4grZhLpSdnP4cU4JVgVx7gox",
+      "lamports": 10419080,
+      "usd": 0.6181
+     },
+     {
+      "receiver": "JcGjWq9WRuBANHjKwNUSu43r41pWo8qVYi5aAAxHhuWE",
+      "lamports": 11907520,
+      "usd": 0.7064
+     },
+     {
+      "receiver": "DLLEMCFRgjXzUdE8PzEVPiQ2bv6ctoMTfZfhNuH84ztN",
+      "lamports": 13395960,
+      "usd": 0.7947000000000001
+     },
+     {
+      "receiver": "yKBe1o159xBCbcGwVJgkjrPcydevhGnfyT66cava1yUQ",
+      "lamports": 14884400,
+      "usd": 0.883
+     },
+     {
+      "receiver": "P4WagWYdWK5bbk6p8fNT6WC6b7xuBkthLBZDkNGW6cKT",
+      "lamports": 16372840,
+      "usd": 0.9713
+     },
+     {
+      "receiver": "NupimuBxmBY94GaAMLRsgnSpEdXWzUKNMjxtgLipoHFW",
+      "lamports": 17861280,
+      "usd": 1.0596
+     }
+    ],
+    "token_side_payments": [
+     {
+      "receiver": "2G8C4Jx8vsG4WJUkqW5XP3ksuqVkgPR43Rqs3KgXg2fp",
+      "mint": "mrNvzSC9fgNeSKS6fmwuwQdjz852hLGkVp53xZzw3cEq",
+      "amount": 5000.5,
+      "usd": 61.73
+     },
+     {
+      "receiver": "MKzYxuHpFtBc3ug6spYeLGcoz9n2eQntctJxAATK6pi",
+      "mint": "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v",
+      "amount": 0.535733,
+      "usd": 0.535733
+     }
+    ],
+    "rent_locked": [
+     {
+      "receiver": "MXg1wp2bsAyRi6eYTvSndXZeMK5j4DopwzLP8rpRg3tY",
+      "lamports": 2039280
+     },
+     {
+      "receiver": "b74eTXx6NYuVMoWKiN9YKUrKhgz4oAby26eNiV79Hvto",
+      "lamports": 1513840
+     }
+    ],
+    "stablecoins_at": 1.0,
+    "references": [
+     {
+      "mint": "q28eWtGqXmoadoB36vL9Mu7vkTzxrrPeVsMUQpzmFquu",
+      "candle_ts": 1796695680,
+      "close": 9.399708714355322e-06,
+      "low": 9.211714540068216e-06,
+      "high": 9.587702888642428e-06
+     },
+     {
+      "mint": "So11111111111111111111111111111111111111112",
+      "candle_ts": 1796695560,
+      "close": 59.324944756357795,
+      "low": 58.138445861230636,
+      "high": 60.51144365148495
+     },
+     {
+      "mint": "mrNvzSC9fgNeSKS6fmwuwQdjz852hLGkVp53xZzw3cEq",
+      "candle_ts": 1796695680,
+      "close": 0.01234,
+      "low": 0.0120932,
+      "high": 0.0125868
+     },
+     {
+      "mint": "V58dpxn1hyD8XaGsnZRZKmyq1QWyvnFmgqanrXzxjMJ",
+      "candle_ts": 1796695620,
+      "close": 12345678.9,
+      "low": 12098765.322,
+      "high": 12592592.478
+     }
+    ],
+    "after_references": [
+     {
+      "mint": "q28eWtGqXmoadoB36vL9Mu7vkTzxrrPeVsMUQpzmFquu",
+      "candle_ts": 1796695800,
+      "close": 1.0496824709655098e-05,
+      "low": 1.0286888215461995e-05,
+      "high": 1.07067612038482e-05
+     },
+     {
+      "mint": "So11111111111111111111111111111111111111112",
+      "candle_ts": 1796695800,
+      "close": 59.41126923759097,
+      "low": 58.223043852839155,
+      "high": 60.59949462234279
+     },
+     {
+      "mint": "mrNvzSC9fgNeSKS6fmwuwQdjz852hLGkVp53xZzw3cEq",
+      "candle_ts": 1796695920,
+      "close": 0.01151967243225624,
+      "low": 0.011289278983611114,
+      "high": 0.011750065880901365
+     }
+    ],
+    "reference_age_s": 180,
+    "verdict": "off_market",
+    "costs": {
+     "gave_usd": 12345678.9,
+     "got_usd": 0.30000000000000004,
+     "cost_usd": 12345678.6,
+     "cost_pct": 99.99999756999998,
+     "network_fee_usd": 0.0003,
+     "tips_usd": 0.0593,
+     "side_payments_usd": 68.0,
+     "execution_shortfall_usd": 12345610.5404,
+     "gave_after_usd": 12333333.2211,
+     "got_after_usd": 0.3003,
+     "cost_after_usd": 12333332.9208,
+     "cost_after_pct": 99.99999756513512,
+     "floor_pct": 99.99999756513512
+    },
+    "pool": "wQaxNBagFHnLHvG7BEteQwbMWBqfYjTNu92vaQ996PPt",
+    "source": "UNKNOWN",
+    "programs": [
+     "vsBtYPXrUchQDc2QSSGu7B47ZNviPoVQSJL5K5FaYTsU"
+    ],
+    "sampled_at": 1796696777,
+    "router": {
+     "program": "vsBtYPXrUchQDc2QSSGu7B47ZNviPoVQSJL5K5FaYTsU",
+     "name": "Aleksandra Wi\u015bniewska-Kowalczyk Liquidity Aggregation Router v12 (legacy, approved by legal)"
+    },
+    "floor_usd": 12345678.599399399
+   },
+   {
+    "signature": "ZRmXBv5iJvEzfveZB2YSFaucNXgjjf3f5WxqsykD5k1cJVWn5mfueYpPs9fM9v7JsohxYJCt7i9dJr9jbB3RmGU8",
+    "wallet": "q4sfttedraRo3iMPh38Yy2FQm7BBe8FJGJoLAHYhwdZF",
+    "timestamp": 0,
+    "gave": [
+     {
+      "mint": "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v",
+      "amount": 50.2
+     }
+    ],
+    "got": [
+     {
+      "mint": "mrNvzSC9fgNeSKS6fmwuwQdjz852hLGkVp53xZzw3cEq",
+      "amount": 878.076185964
+     }
+    ],
+    "network_fee_lamports": 5000,
+    "tips": [],
+    "side_payments": [],
+    "token_side_payments": [],
+    "rent_locked": [],
+    "stablecoins_at": 1.0,
+    "references": [
+     {
+      "mint": "mrNvzSC9fgNeSKS6fmwuwQdjz852hLGkVp53xZzw3cEq",
+      "candle_ts": 1796695680,
+      "close": 0.057346397530880756,
+      "low": 0.05619946958026314,
+      "high": 0.058493325481498375
+     },
+     {
+      "mint": "So11111111111111111111111111111111111111112",
+      "candle_ts": 1796695680,
+      "close": 61.40828324227616,
+      "low": 60.180117577430636,
+      "high": 62.63644890712169
+     }
+    ],
+    "after_references": [
+     {
+      "mint": "mrNvzSC9fgNeSKS6fmwuwQdjz852hLGkVp53xZzw3cEq",
+      "candle_ts": 1796695800,
+      "close": 0.05915394731878091,
+      "low": 0.05797086837240529,
+      "high": 0.06033702626515653
+     },
+     {
+      "mint": "So11111111111111111111111111111111111111112",
+      "candle_ts": 1796695800,
+      "close": 61.47735020576691,
+      "low": 60.24780320165157,
+      "high": 62.70689720988225
+     }
+    ],
+    "reference_age_s": 60,
+    "verdict": "off_market",
+    "costs": {
+     "gave_usd": 1284.0,
+     "got_usd": 1000.0,
+     "cost_usd": 284.0,
+     "cost_pct": 22.118380062305295,
+     "network_fee_usd": 0.0107,
+     "tips_usd": 0.0,
+     "side_payments_usd": 0.0,
+     "execution_shortfall_usd": 283.9893,
+     "gave_after_usd": 1282.716,
+     "got_after_usd": 1000.9999999999999,
+     "cost_after_usd": 281.716,
+     "cost_after_pct": 21.962460903270873,
+     "floor_pct": 21.962460903270873
+    },
+    "pool": "EuoJ36UMiUQ2iLpATwatxTyBEeCc3ja1GBdVLDEYbKuy",
+    "source": "UNKNOWN",
+    "programs": [
+     "Uu2mybeGMNW2W8U97gE2RpRh4w2qMTBeHWRWZPDDZtWy"
+    ],
+    "sampled_at": 1796696777,
+    "router": {
+     "program": "Uu2mybeGMNW2W8U97gE2RpRh4w2qMTBeHWRWZPDDZtWy",
+     "name": null
+    },
+    "floor_usd": 281.997997997998
+   },
+   {
+    "signature": "64X7RorTbWKpK8n2f25mZfq22cKTK6nLTNvnc3kXWK9cBx47mvaC4avJrcjyMtYYPnXM1cK8bgRx8xxbQhJiEpPT",
+    "wallet": "WXjWnojtHnZJf7SFTt6pCKZY83rkYjBP4oLDJwwgxb1j",
+    "timestamp": 1796695777,
+    "gave": [
+     {
+      "mint": "V58dpxn1hyD8XaGsnZRZKmyq1QWyvnFmgqanrXzxjMJ",
+      "amount": 1
+     }
+    ],
+    "got": [],
+    "network_fee_lamports": 5000,
+    "tips": [],
+    "side_payments": [],
+    "token_side_payments": [],
+    "rent_locked": [],
+    "stablecoins_at": 1.0,
+    "references": [
+     {
+      "mint": "V58dpxn1hyD8XaGsnZRZKmyq1QWyvnFmgqanrXzxjMJ",
+      "candle_ts": 1796695680,
+      "close": 907.14,
+      "low": 888.9972,
+      "high": 925.2828
+     }
+    ],
+    "after_references": [
+     {
+      "mint": "V58dpxn1hyD8XaGsnZRZKmyq1QWyvnFmgqanrXzxjMJ",
+      "candle_ts": 1796695800,
+      "close": 906.0,
+      "low": 887.88,
+      "high": 924.12
+     }
+    ],
+    "reference_age_s": 60,
+    "verdict": "off_market",
+    "costs": {
+     "gave_usd": 907.14,
+     "got_usd": 0.0,
+     "cost_usd": 907.14,
+     "cost_pct": 100.0,
+     "network_fee_usd": 0.0,
+     "tips_usd": 0.0,
+     "side_payments_usd": 0.0,
+     "execution_shortfall_usd": 907.14,
+     "gave_after_usd": 906.23286,
+     "got_after_usd": 0.0,
+     "cost_after_usd": 906.23286,
+     "cost_after_pct": 100.0,
+     "floor_pct": 100.0
+    },
+    "pool": "m7yyFcUykrM8YcjCgXBXcgvUzV3E4jmQ9XsigjRnyS66",
+    "source": "UNKNOWN",
+    "programs": [],
+    "sampled_at": 1796696777,
+    "router": {
+     "program": null,
+     "name": null
+    },
+    "floor_usd": 907.14
+   },
+   {
+    "signature": "XLqspBg2f6KTfLpsGr2J4JBPm5AEvUJgRoomi92bsPQuQ51YGnWthdEUeyeFihxXRcrhh94PFowhdCckFrZouGFf",
+    "wallet": "s765Lu9WQRfgTBUSxFwvhHJSxXCshdbouaQyShHxkEPE",
+    "timestamp": 1796695777,
+    "gave": [
+     {
+      "mint": "So11111111111111111111111111111111111111112",
+      "amount": 208111.5
+     }
+    ],
+    "got": [
+     {
+      "mint": "q28eWtGqXmoadoB36vL9Mu7vkTzxrrPeVsMUQpzmFquu",
+      "amount": 1e-06
+     }
+    ],
+    "network_fee_lamports": 5000,
+    "tips": [],
+    "side_payments": [],
+    "token_side_payments": [],
+    "rent_locked": [],
+    "stablecoins_at": 1.0,
+    "references": [
+     {
+      "mint": "So11111111111111111111111111111111111111112",
+      "candle_ts": 1796695680,
+      "close": 59.32,
+      "low": 58.1336,
+      "high": 60.5064
+     },
+     {
+      "mint": "q28eWtGqXmoadoB36vL9Mu7vkTzxrrPeVsMUQpzmFquu",
+      "candle_ts": 1796695680,
+      "close": 1e-07,
+      "low": 9.799999999999999e-08,
+      "high": 1.02e-07
+     }
+    ],
+    "after_references": [
+     {
+      "mint": "So11111111111111111111111111111111111111112",
+      "candle_ts": 1796695800,
+      "close": 59.41,
+      "low": 58.221799999999995,
+      "high": 60.5982
+     },
+     {
+      "mint": "q28eWtGqXmoadoB36vL9Mu7vkTzxrrPeVsMUQpzmFquu",
+      "candle_ts": 1796695800,
+      "close": 1e-07,
+      "low": 9.799999999999999e-08,
+      "high": 1.02e-07
+     }
+    ],
+    "reference_age_s": 60,
+    "verdict": "off_market",
+    "costs": {
+     "gave_usd": 12345678.9,
+     "got_usd": 0.0,
+     "cost_usd": 12345678.9,
+     "cost_pct": 1234567890.12,
+     "network_fee_usd": 0.01,
+     "tips_usd": 0.0,
+     "side_payments_usd": 0.0,
+     "execution_shortfall_usd": 12345678.89,
+     "gave_after_usd": 12333333.2211,
+     "got_after_usd": 0.0,
+     "cost_after_usd": 12333333.2211,
+     "cost_after_pct": 100.0,
+     "floor_pct": 1234567890.12
+    },
+    "pool": "dF9tvkDgsiPX98p2SaEbxpvarpfvH86u4jLzEeEAPJGg",
+    "source": "UNKNOWN",
+    "programs": [
+     "HSs7iRRWdpSy6XnqgDhpzXhpJrQHJQSwe1dyhB5MhXd"
+    ],
+    "sampled_at": 1796696777,
+    "router": {
+     "program": "HSs7iRRWdpSy6XnqgDhpzXhpJrQHJQSwe1dyhB5MhXd",
+     "name": "J"
+    },
+    "floor_usd": 152415787516720.0
+   },
+   {
+    "signature": "Afixtg1bnPZxyCX1TCPjG38oi5wKXTbaXHDUnozd5Tzp4wd6xZGFMFiYpZ9ehxhLZgw7KPPX4qdU13kpToQWw875",
+    "wallet": "yo32Jr8C5B6GjgQFBCaPmU2g5nG5g5q9hxnw1csUVYo8",
+    "timestamp": 1796695777,
+    "gave": [
+     {
+      "mint": "So11111111111111111111111111111111111111112",
+      "amount": 0.25
+     }
+    ],
+    "got": [
+     {
+      "mint": "mrNvzSC9fgNeSKS6fmwuwQdjz852hLGkVp53xZzw3cEq",
+      "amount": 34397.651353
+     }
+    ],
+    "network_fee_lamports": 5000,
+    "tips": [
+     {
+      "receiver": "JyYQhmJziWnVZefkHQFuKvhMMcX2UP1gubGNNqEyM21j",
+      "lamports": 4200,
+      "usd": 0.000257
+     }
+    ],
+    "side_payments": [],
+    "token_side_payments": [],
+    "rent_locked": [],
+    "stablecoins_at": 1.0,
+    "references": [
+     {
+      "mint": "So11111111111111111111111111111111111111112",
+      "candle_ts": 1796695680,
+      "close": 61.2103774985534,
+      "low": 59.98616994858233,
+      "high": 62.43458504852447
+     },
+     {
+      "mint": "mrNvzSC9fgNeSKS6fmwuwQdjz852hLGkVp53xZzw3cEq",
+      "candle_ts": 1796695680,
+      "close": 0.0004384750042843364,
+      "low": 0.0004297055041986497,
+      "high": 0.00044724450437002314
+     }
+    ],
+    "after_references": [
+     {
+      "mint": "So11111111111111111111111111111111111111112",
+      "candle_ts": 1796695800,
+      "close": 61.36771983642207,
+      "low": 60.140365439693625,
+      "high": 62.59507423315051
+     },
+     {
+      "mint": "mrNvzSC9fgNeSKS6fmwuwQdjz852hLGkVp53xZzw3cEq",
+      "candle_ts": 1796695800,
+      "close": 0.00043041814136886,
+      "low": 0.0004218097785414828,
+      "high": 0.0004390265041962372
+     }
+    ],
+    "reference_age_s": 60,
+    "verdict": "off_market",
+    "costs": {
+     "gave_usd": 15.303757,
+     "got_usd": 14.7,
+     "cost_usd": 0.6037569999999999,
+     "cost_pct": 3.9451554281736168,
+     "network_fee_usd": 0.000906,
+     "tips_usd": 0.000257,
+     "side_payments_usd": 0.0,
+     "execution_shortfall_usd": 0.602594,
+     "gave_after_usd": 15.288453243,
+     "got_after_usd": 14.714699999999997,
+     "cost_after_usd": 0.5737532430000023,
+     "cost_after_pct": 3.752853437038845,
+     "floor_pct": 3.752853437038845
+    },
+    "pool": "zKJoMptK19QuU3pJkVBaKvaCRA476NrCxbv8ECgBATrK",
+    "source": "UNKNOWN",
+    "programs": [
+     "11111111111111111111111111111111"
+    ],
+    "sampled_at": 1796696777,
+    "router": {
+     "program": "11111111111111111111111111111111",
+     "name": "   "
+    },
+    "floor_usd": 0.5743275705705728
+   },
+   {
+    "signature": "eVy7YYH7QDRgK72gsXNRd9ev9CXvfef62JcnTBYJKNrijryz64bkPcuXR2XtoWF7MJRgXtqzhvcsV8wyUDRvaUra",
+    "wallet": "RxjddPegtBuQdHuAk2jzvsApUV5Mhex7DDCuq1Prxagc",
+    "timestamp": 1796695777,
+    "gave": [
+     {
+      "mint": "mrNvzSC9fgNeSKS6fmwuwQdjz852hLGkVp53xZzw3cEq",
+      "amount": 407518.457198
+     }
+    ],
+    "got": [
+     {
+      "mint": "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v",
+      "amount": 107.146641
+     }
+    ],
+    "network_fee_lamports": 5000,
+    "tips": [],
+    "side_payments": [],
+    "token_side_payments": [],
+    "rent_locked": [],
+    "stablecoins_at": 1.0,
+    "references": [
+     {
+      "mint": "mrNvzSC9fgNeSKS6fmwuwQdjz852hLGkVp53xZzw3cEq",
+      "candle_ts": 1796695620,
+      "close": 0.0002657272220520391,
+      "low": 0.0002604126776109983,
+      "high": 0.00027104176649307986
+     },
+     {
+      "mint": "So11111111111111111111111111111111111111112",
+      "candle_ts": 1796695620,
+      "close": 59.14477413405406,
+      "low": 57.96187865137298,
+      "high": 60.32766961673514
+     }
+    ],
+    "after_references": [
+     {
+      "mint": "mrNvzSC9fgNeSKS6fmwuwQdjz852hLGkVp53xZzw3cEq",
+      "candle_ts": 1796695800,
+      "close": 0.0002718050258151605,
+      "low": 0.0002663689252988573,
+      "high": 0.00027724112633146375
+     },
+     {
+      "mint": "So11111111111111111111111111111111111111112",
+      "candle_ts": 1796695800,
+      "close": 59.120291476818096,
+      "low": 57.93788564728173,
+      "high": 60.30269730635446
+     }
+    ],
+    "reference_age_s": 120,
+    "verdict": "off_market",
+    "costs": {
+     "gave_usd": 12.2,
+     "got_usd": 11.8,
+     "cost_usd": 0.3999999999999986,
+     "cost_pct": 3.2786885245901525,
+     "network_fee_usd": 0.0253,
+     "tips_usd": 0.0,
+     "side_payments_usd": 0.0,
+     "execution_shortfall_usd": 0.3746999999999986,
+     "gave_after_usd": 12.1878,
+     "got_after_usd": 11.8118,
+     "cost_after_usd": 0.37599999999999945,
+     "cost_after_pct": 3.08505226538013,
+     "floor_pct": 3.08505226538013
+    },
+    "pool": "aDDDxA8LAqBCX2WBgXun5ei1duJiGLaGJvpe9mpPPBXw",
+    "source": "UNKNOWN",
+    "programs": [
+     "zfZ4hrsAaZAogDBZqJWrQWDZVJGtFq4o37AK5u4b5yU"
+    ],
+    "sampled_at": 1796696777,
+    "router": {
+     "program": "zfZ4hrsAaZAogDBZqJWrQWDZVJGtFq4o37AK5u4b5yU",
+     "name": null
+    },
+    "floor_usd": 0.37637637637637583
+   }
+  ]
+ },
+ "ledger_empty": {
+  "totals": {
+   "swaps": 0,
+   "wallets": 0,
+   "volume_usd": 0,
+   "median_cost_pct": null,
+   "cost_share_pct": null,
+   "side_payment_share_pct": null,
+   "shortfall_share_pct": null,
+   "two_sided": 0,
+   "off_market": 0
+  },
+  "routers": [],
+  "fee_accounts": [],
+  "sample": {
+   "lines": 0,
+   "with_costs": 0,
+   "skipped": 0,
+   "no_reference": 0,
+   "first_swap_ts": null,
+   "last_swap_ts": null
+  },
+  "worst": []
+ },
+ "ledger_one": {
+  "totals": {
+   "swaps": 1,
+   "wallets": 1,
+   "volume_usd": 50.210701,
+   "median_cost_pct": -0.2864,
+   "cost_share_pct": -0.2864,
+   "side_payment_share_pct": 0,
+   "shortfall_share_pct": -0.3077,
+   "two_sided": 1,
+   "off_market": 0
+  },
+  "routers": [
+   {
+    "swaps": 1,
+    "wallets": 1,
+    "volume_usd": 50.210701,
+    "median_cost_pct": -0.2864,
+    "cost_share_pct": -0.2864,
+    "side_payment_share_pct": 0.021299999999999986,
+    "shortfall_share_pct": -0.3077,
+    "two_sided": 1,
+    "off_market": 0,
+    "program": "3PPEq6q7bpMAN9JA2qd6P68gZdbviTNHKLXLJjZ4QWrB",
+    "name": "Example Router"
+   }
+  ],
+  "fee_accounts": [],
+  "sample": {
+   "lines": 1,
+   "with_costs": 1,
+   "skipped": 0,
+   "no_reference": 0,
+   "first_swap_ts": 1796658948,
+   "last_swap_ts": 1796658948
+  },
+  "worst": []
+ },
+ "audit": {
+  "wallet": "XtadKTPfBAPLyXtaZ8TXBiooQqf6irwQsfpCv4d7ZdD3",
+  "days": 7,
+  "swaps": [
+   {
+    "signature": "f5mvmUsyvDH7hGAP733cQaGTk9QtrhuEG7PSsvuu1rZYcX8aeyAydYRMKgwhrGiozGUXR1qXkcajGvwmRGySHVWF",
+    "wallet": "XtadKTPfBAPLyXtaZ8TXBiooQqf6irwQsfpCv4d7ZdD3",
+    "timestamp": 1796695777,
+    "gave": [
+     {
+      "mint": "q28eWtGqXmoadoB36vL9Mu7vkTzxrrPeVsMUQpzmFquu",
+      "amount": 12345678.901234567
+     },
+     {
+      "mint": "So11111111111111111111111111111111111111112",
+      "amount": 0.30000000000000004
+     }
+    ],
+    "got": [
+     {
+      "mint": "mrNvzSC9fgNeSKS6fmwuwQdjz852hLGkVp53xZzw3cEq",
+      "amount": 1000000
+     },
+     {
+      "mint": "V58dpxn1hyD8XaGsnZRZKmyq1QWyvnFmgqanrXzxjMJ",
+      "amount": 1e-09
+     },
+     {
+      "mint": "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v",
+      "amount": 1284
+     }
+    ],
+    "network_fee_lamports": 5000,
+    "tips": [
+     {
+      "receiver": "JibX3euFLcbBVWW1UFRgRXvGhJJSATi1tTsKovqnepY7",
+      "lamports": 1000000,
+      "usd": 0.0593
+     },
+     {
+      "receiver": "dxVmT2dx6NDbUGf6t68FKPVdZL49Gy2ow2CCgAs2KZdT",
+      "lamports": 1,
+      "usd": 0.0
+     }
+    ],
+    "side_payments": [
+     {
+      "receiver": "yP683eqGp3NDFV78zLqFn9caMmBTYqY9Z39mLHazM8fL",
+      "lamports": 1488440,
+      "usd": 0.0883
+     },
+     {
+      "receiver": "DoXu1sKXnh1uJGoCLv4dJNbyXHFNohNbqBP3povKZMFv",
+      "lamports": 2976880,
+      "usd": 0.1766
+     },
+     {
+      "receiver": "ze6Q5GWML9cDHNGuaa1M3JRiDZETt66KVvQyF1teFdfW",
+      "lamports": 4465320,
+      "usd": 0.2649
+     },
+     {
+      "receiver": "MvT4yWTNFNvbbikZGMadvXy7BZBb3Pt9ErSB1S53kV5q",
+      "lamports": 5953760,
+      "usd": 0.3532
+     },
+     {
+      "receiver": "4ZMx1YZKySNVsCCkf5nJt1sugJTyTJxNgnnSG2mxrFUu",
+      "lamports": 7442200,
+      "usd": 0.4415
+     },
+     {
+      "receiver": "hYY5FBk9RDJieitS3LQwp96MsyKnrYFQX3CHToBmxKaq",
+      "lamports": 8930640,
+      "usd": 0.5298
+     },
+     {
+      "receiver": "qnB3pwZjERztTxVa6iwW4grZhLpSdnP4cU4JVgVx7gox",
+      "lamports": 10419080,
+      "usd": 0.6181
+     },
+     {
+      "receiver": "JcGjWq9WRuBANHjKwNUSu43r41pWo8qVYi5aAAxHhuWE",
+      "lamports": 11907520,
+      "usd": 0.7064
+     },
+     {
+      "receiver": "DLLEMCFRgjXzUdE8PzEVPiQ2bv6ctoMTfZfhNuH84ztN",
+      "lamports": 13395960,
+      "usd": 0.7947000000000001
+     },
+     {
+      "receiver": "yKBe1o159xBCbcGwVJgkjrPcydevhGnfyT66cava1yUQ",
+      "lamports": 14884400,
+      "usd": 0.883
+     },
+     {
+      "receiver": "P4WagWYdWK5bbk6p8fNT6WC6b7xuBkthLBZDkNGW6cKT",
+      "lamports": 16372840,
+      "usd": 0.9713
+     },
+     {
+      "receiver": "NupimuBxmBY94GaAMLRsgnSpEdXWzUKNMjxtgLipoHFW",
+      "lamports": 17861280,
+      "usd": 1.0596
+     }
+    ],
+    "token_side_payments": [
+     {
+      "receiver": "2G8C4Jx8vsG4WJUkqW5XP3ksuqVkgPR43Rqs3KgXg2fp",
+      "mint": "mrNvzSC9fgNeSKS6fmwuwQdjz852hLGkVp53xZzw3cEq",
+      "amount": 5000.5,
+      "usd": 61.73
+     },
+     {
+      "receiver": "MKzYxuHpFtBc3ug6spYeLGcoz9n2eQntctJxAATK6pi",
+      "mint": "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v",
+      "amount": 0.535733,
+      "usd": 0.535733
+     }
+    ],
+    "rent_locked": [
+     {
+      "receiver": "MXg1wp2bsAyRi6eYTvSndXZeMK5j4DopwzLP8rpRg3tY",
+      "lamports": 2039280
+     },
+     {
+      "receiver": "b74eTXx6NYuVMoWKiN9YKUrKhgz4oAby26eNiV79Hvto",
+      "lamports": 1513840
+     }
+    ],
+    "stablecoins_at": 1.0,
+    "references": [
+     {
+      "mint": "q28eWtGqXmoadoB36vL9Mu7vkTzxrrPeVsMUQpzmFquu",
+      "candle_ts": 1796695680,
+      "close": 9.399708714355322e-06,
+      "low": 9.211714540068216e-06,
+      "high": 9.587702888642428e-06
+     },
+     {
+      "mint": "So11111111111111111111111111111111111111112",
+      "candle_ts": 1796695560,
+      "close": 59.324944756357795,
+      "low": 58.138445861230636,
+      "high": 60.51144365148495
+     },
+     {
+      "mint": "mrNvzSC9fgNeSKS6fmwuwQdjz852hLGkVp53xZzw3cEq",
+      "candle_ts": 1796695680,
+      "close": 0.01234,
+      "low": 0.0120932,
+      "high": 0.0125868
+     },
+     {
+      "mint": "V58dpxn1hyD8XaGsnZRZKmyq1QWyvnFmgqanrXzxjMJ",
+      "candle_ts": 1796695620,
+      "close": 12345678.9,
+      "low": 12098765.322,
+      "high": 12592592.478
+     }
+    ],
+    "after_references": [
+     {
+      "mint": "q28eWtGqXmoadoB36vL9Mu7vkTzxrrPeVsMUQpzmFquu",
+      "candle_ts": 1796695800,
+      "close": 1.0496824709655098e-05,
+      "low": 1.0286888215461995e-05,
+      "high": 1.07067612038482e-05
+     },
+     {
+      "mint": "So11111111111111111111111111111111111111112",
+      "candle_ts": 1796695800,
+      "close": 59.41126923759097,
+      "low": 58.223043852839155,
+      "high": 60.59949462234279
+     },
+     {
+      "mint": "mrNvzSC9fgNeSKS6fmwuwQdjz852hLGkVp53xZzw3cEq",
+      "candle_ts": 1796695920,
+      "close": 0.01151967243225624,
+      "low": 0.011289278983611114,
+      "high": 0.011750065880901365
+     }
+    ],
+    "reference_age_s": 180,
+    "verdict": "off_market",
+    "costs": {
+     "gave_usd": 12345678.9,
+     "got_usd": 0.30000000000000004,
+     "cost_usd": 12345678.6,
+     "cost_pct": 99.99999756999998,
+     "network_fee_usd": 0.0003,
+     "tips_usd": 0.0593,
+     "side_payments_usd": 68.0,
+     "execution_shortfall_usd": 12345610.5404,
+     "gave_after_usd": 12333333.2211,
+     "got_after_usd": 0.3003,
+     "cost_after_usd": 12333332.9208,
+     "cost_after_pct": 99.99999756513512,
+     "floor_pct": 99.99999756513512
+    }
+   },
+   {
+    "signature": "TYX62KL738NFQ4E7gie8z35gvP2ddXjUVSW6pcXfvDk5Gd4x2nPPVrcSDGMFo1EhztCjjwAmK2m7VMxCwkzYuNYn",
+    "wallet": "XtadKTPfBAPLyXtaZ8TXBiooQqf6irwQsfpCv4d7ZdD3",
+    "timestamp": 1796692177,
+    "gave": [
+     {
+      "mint": "q28eWtGqXmoadoB36vL9Mu7vkTzxrrPeVsMUQpzmFquu",
+      "amount": 1e-06
+     }
+    ],
+    "got": [
+     {
+      "mint": "So11111111111111111111111111111111111111112",
+      "amount": 208111.5
+     }
+    ],
+    "network_fee_lamports": 5000,
+    "tips": [],
+    "side_payments": [],
+    "token_side_payments": [],
+    "rent_locked": [],
+    "stablecoins_at": 1.0,
+    "references": [
+     {
+      "mint": "So11111111111111111111111111111111111111112",
+      "candle_ts": 1796695680,
+      "close": 59.32,
+      "low": 58.1336,
+      "high": 60.5064
+     },
+     {
+      "mint": "q28eWtGqXmoadoB36vL9Mu7vkTzxrrPeVsMUQpzmFquu",
+      "candle_ts": 1796695680,
+      "close": 1e-07,
+      "low": 9.799999999999999e-08,
+      "high": 1.02e-07
+     }
+    ],
+    "after_references": [
+     {
+      "mint": "So11111111111111111111111111111111111111112",
+      "candle_ts": 1796695800,
+      "close": 59.41,
+      "low": 58.221799999999995,
+      "high": 60.5982
+     },
+     {
+      "mint": "q28eWtGqXmoadoB36vL9Mu7vkTzxrrPeVsMUQpzmFquu",
+      "candle_ts": 1796695800,
+      "close": 1e-07,
+      "low": 9.799999999999999e-08,
+      "high": 1.02e-07
+     }
+    ],
+    "reference_age_s": 60,
+    "verdict": "in_line",
+    "costs": {
+     "gave_usd": 0.02,
+     "got_usd": 12345678.92,
+     "cost_usd": -12345678.9,
+     "cost_pct": -5033102814.3,
+     "network_fee_usd": 0.01,
+     "tips_usd": 0.0,
+     "side_payments_usd": 0.0,
+     "execution_shortfall_usd": -12345678.91,
+     "gave_after_usd": 0.01998,
+     "got_after_usd": 12358024.598919999,
+     "cost_after_usd": -12358024.578939999,
+     "cost_after_pct": -61851974869.569565,
+     "floor_pct": -5033102814.3
+    }
+   },
+   {
+    "signature": "JFAqfHqwLoeanKbvjZtZ1cTo61DDjxKvAxzPxYWfFmYqgfVzSwNinujRs1yhY4ZuG13fmhrdLtgqrE4EeR8yWTFM",
+    "wallet": "XtadKTPfBAPLyXtaZ8TXBiooQqf6irwQsfpCv4d7ZdD3",
+    "timestamp": 1796688577,
+    "gave": [
+     {
+      "mint": "So11111111111111111111111111111111111111112",
+      "amount": 0.99
+     }
+    ],
+    "got": [
+     {
+      "mint": "V58dpxn1hyD8XaGsnZRZKmyq1QWyvnFmgqanrXzxjMJ",
+      "amount": 6651619.745127
+     }
+    ],
+    "network_fee_lamports": 5000,
+    "tips": [],
+    "side_payments": [],
+    "token_side_payments": [],
+    "rent_locked": [
+     {
+      "receiver": "eRJ9LPpBUVjXHF3Eh5PLFdce14q7ezfA1uM9SXHkQexK",
+      "lamports": 1513840
+     }
+    ],
+    "stablecoins_at": 1.0,
+    "references": [
+     {
+      "mint": "So11111111111111111111111111111111111111112",
+      "candle_ts": 1796695680,
+      "close": 62.34579385745103,
+      "low": 61.09887798030201,
+      "high": 63.59270973460005
+     }
+    ],
+    "after_references": [],
+    "reference_age_s": null,
+    "verdict": "no_reference",
+    "costs": null
+   },
+   {
+    "signature": "N6mJpL5x39p1MyKAghaTxR8LfMPgGuY4sBx9Kj762LQycJZGQDQP2B3jpGjUtagnCqT3yWJcWDBgwmqHEWF8SwKk",
+    "wallet": "XtadKTPfBAPLyXtaZ8TXBiooQqf6irwQsfpCv4d7ZdD3",
+    "timestamp": 1796436577,
+    "gave": [
+     {
+      "mint": "So11111111111111111111111111111111111111112",
+      "amount": 0.199
+     }
+    ],
+    "got": [
+     {
+      "mint": "mrNvzSC9fgNeSKS6fmwuwQdjz852hLGkVp53xZzw3cEq",
+      "amount": 26641.691196
+     }
+    ],
+    "network_fee_lamports": 5000,
+    "tips": [],
+    "side_payments": [
+     {
+      "receiver": "irroXmrHyuj3EXo9pVFtCD99wHuarPBBa41mGJvgj8Be",
+      "lamports": 1010000,
+      "usd": 0.062093
+     }
+    ],
+    "token_side_payments": [],
+    "rent_locked": [],
+    "stablecoins_at": 1.0,
+    "references": [
+     {
+      "mint": "So11111111111111111111111111111111111111112",
+      "candle_ts": 1796695680,
+      "close": 61.47798477229396,
+      "low": 60.24842507684808,
+      "high": 62.70754446773984
+     },
+     {
+      "mint": "mrNvzSC9fgNeSKS6fmwuwQdjz852hLGkVp53xZzw3cEq",
+      "candle_ts": 1796695680,
+      "close": 0.00045922716986971404,
+      "low": 0.00045004262647231977,
+      "high": 0.0004684117132671083
+     }
+    ],
+    "after_references": [],
+    "reference_age_s": 60,
+    "verdict": "one_sided",
+    "costs": {
+     "gave_usd": 12.298797,
+     "got_usd": 12.234588,
+     "cost_usd": 0.06420899999999996,
+     "cost_pct": 0.5220754517697948,
+     "network_fee_usd": 0.002585,
+     "tips_usd": 0.0,
+     "side_payments_usd": 0.062093,
+     "execution_shortfall_usd": -0.00046900000000003883,
+     "gave_after_usd": null,
+     "got_after_usd": null,
+     "cost_after_usd": null,
+     "cost_after_pct": null,
+     "floor_pct": null
+    }
+   },
+   {
+    "signature": "mK1mrfhNb8YApdRKdr57toojcEnazetjbWVcKaoeQ41bU93gFLukuEG4XNLCVmMRaQ3pEzJHgkhe3AnnGs3mVZoG",
+    "wallet": "XtadKTPfBAPLyXtaZ8TXBiooQqf6irwQsfpCv4d7ZdD3",
+    "timestamp": 1796177377,
+    "gave": [
+     {
+      "mint": "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v",
+      "amount": 1
+     }
+    ],
+    "got": [
+     {
+      "mint": "So11111111111111111111111111111111111111112",
+      "amount": 0.016857
+     }
+    ],
+    "network_fee_lamports": 0,
+    "tips": [],
+    "side_payments": [],
+    "token_side_payments": [],
+    "rent_locked": [],
+    "stablecoins_at": 1.0,
+    "references": [
+     {
+      "mint": "So11111111111111111111111111111111111111112",
+      "candle_ts": 1796695680,
+      "close": 59.32,
+      "low": 58.1336,
+      "high": 60.5064
+     }
+    ],
+    "after_references": [
+     {
+      "mint": "So11111111111111111111111111111111111111112",
+      "candle_ts": 1796695800,
+      "close": 59.32,
+      "low": 58.1336,
+      "high": 60.5064
+     }
+    ],
+    "reference_age_s": 60,
+    "verdict": "in_line",
+    "costs": {
+     "gave_usd": 1.0,
+     "got_usd": 1.0,
+     "cost_usd": 0.0,
+     "cost_pct": 0.0,
+     "network_fee_usd": 0.0,
+     "tips_usd": 0.0,
+     "side_payments_usd": 0.0,
+     "execution_shortfall_usd": 0.0,
+     "gave_after_usd": 0.999,
+     "got_after_usd": 1.001,
+     "cost_after_usd": -0.0019999999999998908,
+     "cost_after_pct": -0.20020020020018928,
+     "floor_pct": 0.0
+    }
+   },
+   {
+    "signature": "ZRmXBv5iJvEzfveZB2YSFaucNXgjjf3f5WxqsykD5k1cJVWn5mfueYpPs9fM9v7JsohxYJCt7i9dJr9jbB3RmGU8",
+    "wallet": "XtadKTPfBAPLyXtaZ8TXBiooQqf6irwQsfpCv4d7ZdD3",
+    "timestamp": 0,
+    "gave": [
+     {
+      "mint": "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v",
+      "amount": 50.2
+     }
+    ],
+    "got": [
+     {
+      "mint": "mrNvzSC9fgNeSKS6fmwuwQdjz852hLGkVp53xZzw3cEq",
+      "amount": 878.076185964
+     }
+    ],
+    "network_fee_lamports": 5000,
+    "tips": [],
+    "side_payments": [],
+    "token_side_payments": [],
+    "rent_locked": [],
+    "stablecoins_at": 1.0,
+    "references": [
+     {
+      "mint": "mrNvzSC9fgNeSKS6fmwuwQdjz852hLGkVp53xZzw3cEq",
+      "candle_ts": 1796695680,
+      "close": 0.057346397530880756,
+      "low": 0.05619946958026314,
+      "high": 0.058493325481498375
+     },
+     {
+      "mint": "So11111111111111111111111111111111111111112",
+      "candle_ts": 1796695680,
+      "close": 61.40828324227616,
+      "low": 60.180117577430636,
+      "high": 62.63644890712169
+     }
+    ],
+    "after_references": [
+     {
+      "mint": "mrNvzSC9fgNeSKS6fmwuwQdjz852hLGkVp53xZzw3cEq",
+      "candle_ts": 1796695800,
+      "close": 0.05915394731878091,
+      "low": 0.05797086837240529,
+      "high": 0.06033702626515653
+     },
+     {
+      "mint": "So11111111111111111111111111111111111111112",
+      "candle_ts": 1796695800,
+      "close": 61.47735020576691,
+      "low": 60.24780320165157,
+      "high": 62.70689720988225
+     }
+    ],
+    "reference_age_s": 60,
+    "verdict": "off_market",
+    "costs": {
+     "gave_usd": 1284.0,
+     "got_usd": 1000.0,
+     "cost_usd": 284.0,
+     "cost_pct": 22.118380062305295,
+     "network_fee_usd": 0.0107,
+     "tips_usd": 0.0,
+     "side_payments_usd": 0.0,
+     "execution_shortfall_usd": 283.9893,
+     "gave_after_usd": 1282.716,
+     "got_after_usd": 1000.9999999999999,
+     "cost_after_usd": 281.716,
+     "cost_after_pct": 21.962460903270873,
+     "floor_pct": 21.962460903270873
+    }
+   }
+  ],
+  "totals": {
+   "swaps": 5,
+   "wallets": 1,
+   "volume_usd": 12345678.9,
+   "median_cost_pct": 0,
+   "cost_share_pct": -42.5,
+   "side_payment_share_pct": 0.30000000000000004,
+   "shortfall_share_pct": -43,
+   "two_sided": 4,
+   "off_market": 1
+  },
+  "skipped": 1
+ },
+ "audit_empty": {
+  "wallet": "XtadKTPfBAPLyXtaZ8TXBiooQqf6irwQsfpCv4d7ZdD3",
+  "days": 7,
+  "swaps": [],
+  "totals": {
+   "swaps": 0,
+   "wallets": 0,
+   "volume_usd": 0,
+   "median_cost_pct": null,
+   "cost_share_pct": null,
+   "side_payment_share_pct": null,
+   "shortfall_share_pct": null,
+   "two_sided": 0,
+   "off_market": 0
+  },
+  "skipped": 1
+ },
+ "error": {
+  "error": "TypeError: Cannot read properties of undefined (reading 'ohlcv_list')"
+ }
+}

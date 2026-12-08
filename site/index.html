@@ -1,0 +1,545 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#f1f3f4">
+<title>Shortchange: what Solana swaps really cost</title>
+<meta name="description" content="A public ledger of what Solana swaps cost against the market around them, and a check for any wallet.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%23f1f3f4'/%3E%3Crect x='3' y='11' width='17' height='10' fill='%2314181d'/%3E%3Crect x='22' y='11' width='7' height='10' fill='%235a31a6'/%3E%3C/svg%3E">
+<style>
+:root{
+  --paper:#f1f3f4;
+  --field:#fff;
+  --ink:#14181d;
+  --press:#39414b;
+  --muted:#4d5661;
+  --line:#cdd3d8;
+  --rule:#727c87;
+  --stamp:#5a31a6;
+  --hatch:repeating-linear-gradient(135deg,var(--stamp) 0 1.5px,transparent 1.5px 4.5px);
+  --sans:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+  --mono:ui-monospace,"SF Mono","Cascadia Mono","Roboto Mono",Menlo,Consolas,monospace;
+}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%;text-size-adjust:100%;-webkit-tap-highlight-color:transparent;scrollbar-gutter:stable}
+body{margin:0;background:var(--paper);color:var(--ink);font:1rem/1.5 var(--sans)}
+::selection{background:var(--stamp);color:var(--paper)}
+a{color:inherit;text-underline-offset:.15em}
+a,button,summary{touch-action:manipulation}
+:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+[hidden]{display:none !important}
+.top,main{max-width:62rem;margin:0 auto;padding:0 1rem}
+.top{padding-top:.75rem}
+main{padding-bottom:4rem}
+.brand{display:inline-flex;align-items:center;gap:.625rem;min-height:2.75rem;font:600 1rem/1 var(--mono);text-decoration:none}
+.brand .bar{width:1.75rem;height:.5rem}
+.brand:active{color:var(--press)}
+
+h1{font:600 clamp(1.875rem,1.3rem + 2.6vw,3rem)/1.1 var(--sans);letter-spacing:-.01em;margin:1.75rem 0 .75rem;max-width:18ch;text-wrap:balance}
+h1.wallet{font:600 1.125rem/1.4 var(--mono);letter-spacing:0;max-width:none;overflow-wrap:anywhere;text-wrap:wrap}
+h2{font:600 1rem/1.3 var(--sans);margin:0 0 .25rem}
+h3{font:600 .875rem/1.4 var(--sans);margin:1rem 0 .25rem}
+p{margin:0 0 .75rem;max-width:65ch}
+.lede{color:var(--muted);max-width:34rem;margin-bottom:1.5rem}
+section{margin-top:3rem}
+.sub{color:var(--muted);font-size:.875rem;margin-bottom:.5rem}
+.n{font-family:var(--mono);font-variant-numeric:tabular-nums;font-variant-ligatures:none}
+
+form{display:grid;gap:.375rem;max-width:36rem;margin:0 0 1rem}
+#view+form{margin-top:2.5rem}
+label{font-size:.875rem;font-weight:600}
+.field{display:grid;gap:.5rem}
+.field>*{min-width:0}
+input{font:1rem/1.4 var(--mono);font-variant-ligatures:none;color:var(--ink);background:var(--field);border:1px solid var(--rule);border-radius:0;padding:.625rem .75rem;width:100%;min-height:2.75rem;caret-color:var(--stamp)}
+input[aria-invalid="true"]{border-color:var(--ink);box-shadow:inset 0 0 0 1px var(--ink)}
+.err{min-height:1lh;margin:0;font-size:.875rem;font-weight:600}
+.go,.quiet{font:600 1rem/1.2 var(--sans);border-radius:0;padding:.625rem 1.125rem;min-height:2.75rem;cursor:pointer;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;transition:background-color .15s ease,border-color .15s ease}
+.go{color:var(--paper);background:var(--ink);border:1px solid var(--ink)}
+.go:active{background:var(--press);border-color:var(--press)}
+.quiet{color:var(--ink);background:transparent;border:1px solid var(--rule);margin-top:.75rem}
+.quiet:active{background:var(--line)}
+
+.status{margin:0}
+.status:empty{display:none}
+.status.sum,.sum{font-size:clamp(1.125rem,1rem + .6vw,1.375rem);line-height:1.4;max-width:44rem;margin:0 0 1rem}
+#load{margin-top:.75rem}
+#load .track{height:1.75rem;overflow:hidden;box-shadow:inset 0 0 0 1px var(--line)}
+#load .track::before{content:"";display:block;width:30%;height:100%;background:var(--hatch);box-shadow:inset 0 0 0 1px var(--stamp)}
+#view:empty{min-height:100svh}
+
+/* The short bar: the whole width is what went in, the cut at its end is what never came back. */
+.bar{display:flex;height:.625rem}
+.bar .kept{flex:1 1 0;min-width:0;background:var(--ink)}
+.bar .cut{display:flex;flex:0 1 auto;min-width:3px;margin-left:2px}
+.bar .lost{flex:1 1 0;min-width:0;background:var(--hatch);box-shadow:inset 0 0 0 1px var(--stamp)}
+.bar .open{flex:0 0 auto;min-width:1px;background:var(--stamp)}
+.bar.big{height:1.75rem}
+.axis{margin-top:.25rem;font:.75rem/1.3 var(--mono);color:var(--muted)}
+.axis i{display:block;height:.375rem;border-right:1px solid var(--rule);background:repeating-linear-gradient(90deg,var(--rule) 0 1px,transparent 1px 10%)}
+.axis div{display:grid;grid-template-columns:1fr auto 1fr;gap:.5rem;margin-top:.125rem}
+.axis span:last-child{text-align:right}
+.key{list-style:none;margin:.75rem 0 0;padding:0;display:flex;flex-wrap:wrap;gap:.25rem 1.5rem;font-size:.875rem}
+.key li{display:flex;align-items:center;gap:.5rem}
+.key i{flex:none;width:.875rem;height:.625rem;background:var(--ink)}
+.key .k2{background:var(--hatch);box-shadow:inset 0 0 0 1px var(--stamp)}
+.key .k3{background:var(--stamp)}
+.note{color:var(--muted);font-size:.875rem;margin:.75rem 0 0}
+
+.rows{list-style:none;margin:0;padding:0;border-top:1px solid var(--line)}
+.rows>li{border-bottom:1px solid var(--line)}
+.row,.swap{display:flex;flex-wrap:wrap;align-items:baseline;gap:.25rem .75rem}
+.row{padding:.625rem 0}
+.row>*,.swap>*{min-width:0}
+.id{flex:1 1 9rem;overflow-wrap:anywhere}
+.when{flex:1 1 7rem}
+.fig{flex:0 1 auto;margin-left:auto;display:flex;flex-wrap:wrap;justify-content:flex-end;gap:0 .5rem;font:.875rem/1.5 var(--mono);font-variant-numeric:tabular-nums;font-variant-ligatures:none;overflow-wrap:anywhere}
+.row .bar,.swap .bar{flex:0 0 100%;align-self:center}
+.facts{flex:0 0 100%;display:flex;flex-wrap:wrap;gap:0 1.25rem;color:var(--muted);font:.875rem/1.5 var(--mono);font-variant-numeric:tabular-nums;font-variant-ligatures:none;overflow-wrap:anywhere}
+.what{flex:0 0 100%;color:var(--muted);font:.875rem/1.5 var(--mono);font-variant-ligatures:none;overflow-wrap:anywhere}
+.what .tk{white-space:nowrap}
+.flag{flex:0 0 100%;font-size:.875rem;font-weight:600;overflow-wrap:anywhere}
+.un{color:var(--muted);font-size:.8125rem;margin-left:.5rem;white-space:nowrap}
+.addr{position:relative;background:none;border:0;border-radius:0;padding:0;font:1rem/1.5 var(--mono);font-variant-ligatures:none;color:var(--ink);text-align:left;text-decoration:underline dotted;text-underline-offset:.2em;cursor:pointer}
+.addr::before{content:"";position:absolute;inset:-.625rem 0}
+.addr:active{color:var(--press)}
+.addr .f,.addr[aria-expanded="true"] .s{display:none}
+.addr[aria-expanded="true"] .f{display:inline;overflow-wrap:anywhere;user-select:text;-webkit-user-select:text}
+
+summary{list-style:none;position:relative;cursor:pointer;padding:.75rem 1.5rem .75rem 0}
+summary::-webkit-details-marker{display:none}
+summary::after{content:"";position:absolute;right:.25rem;top:1.125rem;width:.5rem;height:.5rem;border-right:1.5px solid var(--ink);border-bottom:1.5px solid var(--ink);transform:rotate(45deg)}
+details[open]>summary::after{top:1.375rem;transform:rotate(-135deg)}
+summary:active{background:var(--line)}
+.ev{padding:0 0 1.25rem;max-width:46rem;font:.875rem/1.5 var(--mono);font-variant-numeric:tabular-nums;font-variant-ligatures:none}
+.ev h3:first-child{margin-top:.25rem}
+.ev dl{margin:0;display:grid;grid-template-columns:minmax(33%,1fr) auto;row-gap:.125rem}
+.ev dt{overflow-wrap:anywhere}
+.ev dd{margin:0;padding-left:1rem;text-align:right;overflow-wrap:anywhere}
+.ev .tot{border-top:1px solid var(--line);padding-top:.125rem;font-weight:600}
+.ev p{margin:.25rem 0;overflow-wrap:anywhere}
+.ev a{display:inline-block;padding:.75rem 0}
+#method{margin-top:3rem;border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
+#method summary{font-weight:600}
+#method ul{margin:0 0 .75rem;padding-left:1.25rem;max-width:65ch}
+#method li{margin-bottom:.25rem}
+#method>:last-child{margin-bottom:1.25rem}
+#held{font-size:.875rem}
+
+@media (min-width:34rem){
+  .field{grid-template-columns:minmax(0,1fr) auto}
+}
+@media (min-width:52rem){
+  h1{letter-spacing:-.02em}
+  .row,.swap{display:grid;grid-template-columns:13rem minmax(0,1fr) 9rem;gap:.125rem 1.5rem;align-items:center}
+  .swap{grid-template-columns:13rem minmax(0,1fr) 15rem}
+  .row .id,.swap .when{grid-column:1}
+  .row .bar,.swap .bar{grid-column:2;grid-row:1}
+  .fig{grid-column:3;grid-row:1}
+  .facts,.what,.flag{grid-column:2 / 4}
+  .row.plain .facts{grid-row:1;grid-column:2}
+  .facts span{min-width:7rem}
+  .ev{margin-left:14.5rem}
+}
+@media (hover:hover) and (pointer:fine){
+  .go:hover{background:var(--press);border-color:var(--press)}
+  .quiet:hover{border-color:var(--ink)}
+  a:hover{text-decoration-thickness:2px}
+  .addr:hover{text-decoration-style:solid}
+  summary:hover .when{text-decoration:underline}
+}
+@media (prefers-reduced-motion:no-preference){
+  .go,.quiet{transition:background-color .15s ease,border-color .15s ease,transform .1s ease}
+  .go:active,.quiet:active{transform:scale(.97)}
+  #load .track::before{animation:sweep 1.4s linear infinite}
+}
+@keyframes sweep{from{transform:translateX(-100%)}to{transform:translateX(334%)}}
+</style>
+</head>
+<body>
+<header class="top">
+  <a class="brand" href="/"><span class="bar" aria-hidden="true"><span class="kept"></span><span class="cut" style="width:30%"><span class="lost"></span></span></span>Shortchange</a>
+</header>
+<main>
+  <h1 id="title">How much of your swap never came back</h1>
+  <p id="lede" class="lede">Paste a Solana wallet. Every swap of the last 7 days is weighed against the market price around it.</p>
+  <form id="check" novalidate>
+    <label for="wallet" id="wallet-label">Solana wallet address</label>
+    <div class="field">
+      <input id="wallet" name="wallet" type="text" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" enterkeyhint="go" translate="no" aria-describedby="wallet-err">
+      <button class="go" type="submit">Check wallet</button>
+    </div>
+    <p class="err" id="wallet-err"></p>
+  </form>
+  <p id="status" class="status" role="status"></p>
+  <div id="load" hidden><div class="track"></div></div>
+  <div id="view"></div>
+  <details id="method">
+    <summary>How this is measured</summary>
+    <p>Amounts come from the transaction itself: the wallet's balance changes on Solana. Everything it gave up counts (the input, the network fee, tips and side payments to third parties), and everything it received.</p>
+    <p>Both sides are valued in USD at the reference: the close of the Coingecko minute candle before the swap, with SOL priced from the busiest SOL/USDC pool and USDC and USDT at 1.00. The cost is gave less got. With no candle in the 3 minutes before the swap there is no verdict.</p>
+    <p>A fast token can move more than the cost within a minute. So each swap is priced again at the first candle after it, and the floor is the smaller of the two costs. A fill is called far off market only when its floor is 3% or more.</p>
+    <p>The ledger samples recent swaps from Coingecko's trending Solana pools. It groups them by router program (the first program in the transaction that is not a system or token program) and by the accounts that received side payments from 3 or more wallets.</p>
+    <h3>Limits</h3>
+    <ul>
+      <li>On a token with a single pool, a swap's own lasting price impact shows up as the price after it, so the fill reads as in line.</li>
+      <li>Swaps sent by a relayer are skipped: the sender's balances do not show the swap.</li>
+      <li>A router or fee account has a name only where it was checked by hand. Everything else is shown by address.</li>
+      <li>A wallet check reads the last 7 days, the newest 60 transactions at most.</li>
+    </ul>
+    <p id="held" class="n"></p>
+  </details>
+  <noscript><p>This page needs JavaScript to read the ledger.</p></noscript>
+</main>
+<script>
+(() => {
+  const SOL = 'So11111111111111111111111111111111111111112';
+  const NAMES = {
+    [SOL]: 'SOL',
+    EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v: 'USDC',
+    Es9vMFrzaCERmJfrF4H2FYD4KCoNkY11McCe8BenwNYB: 'USDT',
+  };
+  const ADDRESS = /^[1-9A-HJ-NP-Za-km-z]{32,44}$/;
+  // Rows shown before "Show all": routers, fee accounts, worst fills.
+  const FIRST = { routers: 10, fees: 5, worst: 5 };
+  // A wallet check reads at most this many transactions (the server's cap).
+  const NEWEST = 60;
+
+  const $ = (id) => document.getElementById(id);
+  const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const ok = (v) => typeof v === 'number' && Number.isFinite(v);
+
+  // One format per kind of figure, in the reader's locale. A missing value gives null and its line is left out.
+  const usdF = new Intl.NumberFormat(undefined, { style: 'currency', currency: 'USD', minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  const pctF = new Intl.NumberFormat(undefined, { style: 'percent', minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  const priceF = new Intl.NumberFormat(undefined, { style: 'currency', currency: 'USD', maximumSignificantDigits: 6 });
+  const wholePriceF = new Intl.NumberFormat(undefined, { style: 'currency', currency: 'USD', minimumFractionDigits: 2, maximumFractionDigits: 4 });
+  const intF = new Intl.NumberFormat(undefined, { maximumFractionDigits: 0 });
+  const roundF = new Intl.NumberFormat(undefined, { maximumSignificantDigits: 6 });
+  const wholeF = new Intl.NumberFormat(undefined, { maximumFractionDigits: 3 });
+  const exactF = new Intl.NumberFormat(undefined, { maximumFractionDigits: 9 });
+  const plural = new Intl.PluralRules('en');
+  const cents = (v) => Math.round(v * 100) / 100 || 0;
+  const usd = (v) => (ok(v) ? usdF.format(cents(v)) : null);
+  const pct = (v) => (ok(v) ? pctF.format(cents(v) / 100) : null);
+  // A unit price keeps six significant digits under a dollar, where two decimals would read as nothing.
+  const price = (v) => (ok(v) ? (Math.abs(v) >= 1 ? wholePriceF : priceF).format(v) : null);
+  // An amount in a row: whole from a thousand up, three decimals from one, six significant digits below.
+  const rounded = (v) => (ok(v) ? (Math.abs(v) >= 1000 ? intF : Math.abs(v) >= 1 ? wholeF : roundF).format(v) : '');
+  const count = (v, one, many) => `${intF.format(ok(v) ? v : 0)}\u00a0${plural.select(ok(v) ? v : 0) === 'one' ? one : many}`;
+  const short = (v) => (cents(v) < 0 ? `${usd(-v)} ahead` : `${usd(v)} short`);
+  // A share of what went in that never came back; when more came back than went in, it says so in words.
+  const share = (v) => (ok(v) && cents(v) < 0 ? `<span>${pct(-v)}</span><span>ahead</span>` : ok(v) ? `<span>${pct(v)}</span>` : null);
+  const sol = (lamports) => `${exactF.format(lamports / 1e9)}\u00a0SOL`;
+
+  const dayTime = new Intl.DateTimeFormat(undefined, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
+  const fullTime = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'long' });
+  const clock = new Intl.DateTimeFormat(undefined, { hour: 'numeric', minute: '2-digit', timeZoneName: 'short' });
+  const at = (ts, f) => (ok(ts) && ts > 0 ? f.format(new Date(ts * 1000)) : null);
+
+  const clip = (address) => (address.length > 12 ? `${address.slice(0, 4)}\u2026${address.slice(-4)}` : address);
+  const asset = (mint) => NAMES[mint] || clip(String(mint));
+  const assetFull = (mint) => NAMES[mint] || String(mint);
+  const named = (name) => (typeof name === 'string' && name.trim() ? name.trim() : null);
+
+  // An address cut in the middle; a tap shows it whole.
+  const address = (full) => `<button type="button" class="addr" aria-expanded="false" aria-label="${esc(full)}" translate="no"><span class="s">${esc(clip(full))}</span><span class="f">${esc(full)}</span></button>`;
+  const who = (name, full) => (named(name) ? `<span dir="auto">${esc(named(name))}</span>` : `${address(String(full))}<span class="un">unnamed</span>`);
+
+  // The short bar. `cost` and `open` are percent of what went in; a cost of zero or less draws no cut.
+  function bar(cost, open, big) {
+    if (!ok(cost)) return '';
+    const cut = Math.min(Math.max(cost, 0), 100);
+    const taken = Math.min(Math.max(ok(open) ? open : 0, 0), cut);
+    const label = cut > 0 ? `${pct(100 - cut)} came back, ${pct(cut - taken)} lost to a worse price, ${pct(taken)} charged in the open` : 'Nothing lost';
+    const end = cut > 0 ? `<span class="cut" style="width:${cut}%"><span class="lost"></span>${taken > 0 ? `<span class="open" style="width:${(taken / cut) * 100}%"></span>` : ''}</span>` : '';
+    return `<div class="bar${big ? ' big' : ''}" role="img" aria-label="${esc(label)}"><span class="kept"></span>${end}</div>`;
+  }
+
+  // The big bar with its scale and key, for the ledger's totals and a wallet's.
+  function measure(t) {
+    const cost = t.cost_share_pct, lost = t.shortfall_share_pct;
+    if (!ok(cost)) return '';
+    const open = ok(lost) ? cost - lost : 0;
+    return `${bar(cost, open, true)}
+      <div class="axis" aria-hidden="true"><i></i><div><span>0%</span><span>50%</span><span>100% of what went in</span></div></div>
+      <ul class="key">
+        <li><i></i>Came back <span class="n">${pct(100 - cost)}</span></li>
+        <li><i class="k2"></i>Lost to a worse price <span class="n">${pct(ok(lost) ? lost : cost)}</span></li>
+        <li><i class="k3"></i>Charged in the open <span class="n">${pct(open)}</span></li>
+      </ul>`;
+  }
+
+  const line = (label, value, total) => `<dt${total ? ' class="tot"' : ''}>${label}</dt><dd${total ? ' class="tot"' : ''}>${value ?? ''}</dd>`;
+
+  // The evidence of one audit. Machinery words live here and in the closing details only.
+  function evidence(a) {
+    const c = a.costs && typeof a.costs === 'object' ? a.costs : null;
+    const before = a.references || [], after = a.after_references || [];
+    const priced = (mint) => (NAMES[mint] && mint !== SOL ? 1 : (before.find((r) => r.mint === mint) || {}).close);
+    const worth = (amount, mint) => (c && ok(amount) && ok(priced(mint)) ? usd(amount * priced(mint)) : null);
+    const side = [...(a.gave || []), ...(a.got || [])];
+    let h = '';
+
+    h += '<h3>What went in</h3><dl>';
+    for (const g of a.gave || []) h += line(`${exactF.format(g.amount)} <span translate="no">${esc(assetFull(g.mint))}</span>`, worth(g.amount, g.mint));
+    if (a.network_fee_lamports > 0) h += line(`Network fee, ${sol(a.network_fee_lamports)}`, c && usd(c.network_fee_usd));
+    for (const p of a.tips || []) h += line(`Tip, ${sol(p.lamports)} to <span translate="no">${esc(p.receiver)}</span>`, usd(p.usd));
+    for (const p of a.side_payments || []) h += line(`Side payment, ${sol(p.lamports)} to <span translate="no">${esc(p.receiver)}</span>`, usd(p.usd));
+    for (const p of a.token_side_payments || []) h += line(`Side payment out of the proceeds, ${exactF.format(p.amount)} <span translate="no">${esc(assetFull(p.mint))}</span> to <span translate="no">${esc(p.receiver)}</span>`, usd(p.usd));
+    if (c) h += line('Gave', usd(c.gave_usd), true);
+    h += '</dl>';
+
+    h += '<h3>What came back</h3><dl>';
+    for (const g of a.got || []) h += line(`${exactF.format(g.amount)} <span translate="no">${esc(assetFull(g.mint))}</span>`, worth(g.amount, g.mint));
+    if (c) h += line('Got', usd(c.got_usd), true);
+    h += '</dl>';
+    for (const p of a.rent_locked || []) h += `<p>Rent of ${sol(p.lamports)} sits in the wallet's own token account and returns when it is closed. Not a cost.</p>`;
+
+    h += '<h3>Reference prices</h3>';
+    for (const r of before) {
+      const later = after.find((x) => x.mint === r.mint);
+      h += `<p translate="no">${esc(assetFull(r.mint))}</p><dl>`;
+      h += line(`Close of the ${at(r.candle_ts, clock) ?? 'last'} candle, before the swap`, price(r.close));
+      h += line('Its low', price(r.low));
+      h += line('Its high', price(r.high));
+      h += later ? line(`Close of the ${at(later.candle_ts, clock) ?? 'first'} candle, after it`, price(later.close)) : line('No candle after the swap yet', null);
+      h += '</dl>';
+    }
+    if (!before.length && !c) h += '<p>No reference candle in the 3 minutes before the swap.</p>';
+    if (side.some((g) => NAMES[g.mint] && g.mint !== SOL)) h += '<p>USDC and USDT are taken at $1.00.</p>';
+
+    if (c) {
+      h += '<h3>Arithmetic</h3><dl>';
+      h += line(`Before: ${usd(c.gave_usd)} less ${usd(c.got_usd)}`, `${usd(c.cost_usd)}, ${pct(c.cost_pct)}`);
+      if (ok(c.cost_after_usd)) h += line(`After: ${usd(c.gave_after_usd)} less ${usd(c.got_after_usd)}`, `${usd(c.cost_after_usd)}, ${pct(c.cost_after_pct)}`);
+      if (ok(c.floor_pct)) h += line('Floor, the smaller of the two', `${usd((c.floor_pct / 100) * c.gave_usd)}, ${pct(c.floor_pct)}`, true);
+      h += '</dl><h3>The cost before, by part</h3><dl>';
+      h += line('Network fee', usd(c.network_fee_usd));
+      h += line('Tips', usd(c.tips_usd));
+      h += line('Side payments', usd(c.side_payments_usd));
+      h += line('Execution shortfall, the rest', usd(c.execution_shortfall_usd));
+      h += '</dl>';
+    }
+    h += `<p>${{
+      off_market: 'Verdict: far off market. The floor is 3% or more.',
+      in_line: 'Verdict: in line with the market. The floor is under 3%.',
+      one_sided: 'No verdict: there is no candle after the swap yet, so no floor.',
+    }[a.verdict] || 'No verdict: without a reference there are no costs.'}</p>`;
+
+    h += '<h3>Transaction</h3>';
+    if (at(a.timestamp, fullTime)) h += `<p>${at(a.timestamp, fullTime)}</p>`;
+    if (a.router && a.router.program) h += `<p>Router program <span translate="no">${esc(a.router.program)}</span></p>`;
+    if (a.signature) h += `<p translate="no">${esc(a.signature)}</p><p><a href="https://solscan.io/tx/${encodeURIComponent(a.signature)}" rel="noopener">View transaction on Solscan</a></p>`;
+    return `<div class="ev">${h}</div>`;
+  }
+
+  // One audited swap: a row that opens to its evidence.
+  function swap(a) {
+    const c = a.costs && typeof a.costs === 'object' ? a.costs : null;
+    const when = at(a.timestamp, dayTime);
+    const sides = (list) => (list || []).map((g) => `${rounded(g.amount)}\u00a0<span class="tk" translate="no">${esc(asset(g.mint))}</span>`).join(' and ');
+    let what = `${sides(a.gave) || 'nothing'} for ${sides(a.got) || 'nothing'}`;
+    if (a.router && (named(a.router.name) || a.router.program)) what += ` through <span dir="auto" translate="no">${esc(named(a.router.name) || clip(a.router.program))}</span>`;
+    let fig = '<span>not priced</span>', strip = '', flag = '';
+    if (c) {
+      const open = ok(c.gave_usd) && c.gave_usd > 0 ? ((c.network_fee_usd + c.tips_usd + c.side_payments_usd) / c.gave_usd) * 100 : 0;
+      fig = `<span>${short(c.cost_usd)}</span><span>${pct(Math.abs(c.cost_pct))}</span>`;
+      strip = bar(c.cost_pct, open);
+      if (a.verdict === 'off_market' && ok(c.floor_pct)) flag = `<span class="flag">Far off market: at least ${usd((c.floor_pct / 100) * c.gave_usd)} short at the price before and after</span>`;
+    }
+    return `<li><details><summary><span class="swap">
+      <span class="when">${when ? `<time datetime="${new Date(a.timestamp * 1000).toISOString()}">${when}</time>` : 'Time not recorded'}</span>
+      <span class="fig">${fig}</span>${strip}<span class="what">${what}</span>${flag}
+    </span></summary>${evidence(a)}</details></li>`;
+  }
+
+  // A list that shows its first rows, and the button that shows the rest.
+  function list(id, rows, first, noun, tag = 'ul') {
+    const items = rows.map((r, i) => (i < first ? r : r.replace('<li', '<li hidden data-more'))).join('');
+    const more = rows.length > first ? `<button type="button" class="quiet more" aria-expanded="false" aria-controls="${id}" data-all="Show all ${intF.format(rows.length)} ${noun}" data-first="Show the first ${first} only">Show all ${intF.format(rows.length)} ${noun}</button>` : '';
+    return `<${tag} class="rows" id="${id}">${items}</${tag}>${more}`;
+  }
+
+  function ledger(d) {
+    const t = d.totals || {}, s = d.sample || {};
+    const routers = d.routers || [], fees = d.fee_accounts || [], worst = d.worst || [];
+    if (!t.swaps) {
+      $('view').innerHTML = '<section><p class="sum">No swaps in the ledger yet. Check a wallet above to see its own.</p></section>';
+      return;
+    }
+    const cost = (t.cost_share_pct / 100) * t.volume_usd;
+    const middle = ok(t.median_cost_pct) ? ` The middle swap ${cents(t.median_cost_pct) < 0 ? `came out ${pct(-t.median_cost_pct)} ahead` : `lost ${pct(t.median_cost_pct)}`}.` : '';
+    const span = at(s.first_swap_ts, dayTime) && at(s.last_swap_ts, dayTime) ? `<p class="note">Sampled from trending Solana pools between ${at(s.first_swap_ts, dayTime)} and ${at(s.last_swap_ts, dayTime)}.</p>` : '';
+    let h = `<section aria-labelledby="h-sum">
+      <h2 id="h-sum">The ledger so far</h2>
+      <p class="sum">${count(t.swaps, 'swap', 'swaps')} by ${count(t.wallets, 'wallet', 'wallets')} put in ${usd(t.volume_usd)} and came out ${short(cost)}, ${pct(Math.abs(t.cost_share_pct))} of it.${middle}</p>
+      ${measure(t)}${span}
+    </section>`;
+
+    h += `<section aria-labelledby="h-routers">
+      <h2 id="h-routers">Cost by router</h2>
+      <p class="sub">The share of what went in that never came back.</p>
+      ${list('routers', routers.map((r) => `<li><div class="row">
+        <span class="id">${who(r.name, r.program)}</span>
+        <span class="fig">${share(r.cost_share_pct) ?? '<span>no volume</span>'}</span>
+        ${bar(r.cost_share_pct, ok(r.shortfall_share_pct) ? r.cost_share_pct - r.shortfall_share_pct : 0)}
+        <span class="facts"><span>${count(r.swaps, 'swap', 'swaps')}</span><span>${count(r.wallets, 'wallet', 'wallets')}</span><span>${usd(r.volume_usd) ?? usd(0)} put in</span><span>${intF.format(r.off_market || 0)} far off market</span></span>
+      </div></li>`), FIRST.routers, 'routers', 'ol')}
+    </section>`;
+
+    h += `<section aria-labelledby="h-fees">
+      <h2 id="h-fees">Accounts that take a cut</h2>
+      <p class="sub">Paid on top of the swap by 3 or more wallets. The figure is the typical cut of a trade.</p>
+      ${fees.length ? list('fees', fees.map((f) => `<li><div class="row plain">
+        <span class="id">${who(f.name, f.receiver)}</span>
+        <span class="fig"><span>${pct(f.median_share_pct) ?? 'not priced'}</span></span>
+        <span class="facts"><span>${count(f.swaps, 'swap', 'swaps')}</span><span>${count(f.wallets, 'wallet', 'wallets')}</span><span>${usd(f.total_usd) ?? usd(0)} taken</span></span>
+      </div></li>`), FIRST.fees, 'accounts') : '<p>No account has taken a cut from 3 or more wallets yet.</p>'}
+    </section>`;
+
+    h += `<section aria-labelledby="h-worst">
+      <h2 id="h-worst">Fills furthest off the market</h2>
+      <p class="sub">Short by 3% or more at the price both a minute before and a minute after.</p>
+      ${worst.length ? list('worst', worst.map(swap), FIRST.worst, 'fills', 'ol') : '<p>No sampled fill was short by 3% or more on both sides.</p>'}
+    </section>`;
+    $('view').innerHTML = h;
+
+    if (ok(s.lines)) {
+      $('held').textContent = `The ledger holds ${count(s.lines, 'sampled transaction', 'sampled transactions')}: ${intF.format(s.with_costs || 0)} priced, ${intF.format(s.no_reference || 0)} without a reference, ${intF.format(s.skipped || 0)} skipped.`;
+    }
+  }
+
+  function wallet(d) {
+    const t = d.totals || {}, swaps = d.swaps || [], skipped = d.skipped || 0, days = d.days || 7;
+    const status = $('status');
+    if (!swaps.length) {
+      $('view').hidden = true;
+      status.textContent = `No swaps found for this wallet in the last ${days} days.${skipped ? ` ${count(skipped, 'transaction was', 'transactions were')} left out: the wallet's own balances showed no swap.` : ''}`;
+      status.className = 'status sum';
+      return;
+    }
+    const unpriced = swaps.length - (t.swaps || 0);
+    if (t.swaps) {
+      const cost = (t.cost_share_pct / 100) * t.volume_usd;
+      const off = t.off_market || 0;
+      status.textContent = `${count(t.swaps, 'swap', 'swaps')} in the last ${days} days put in ${usd(t.volume_usd)} and came out ${short(cost)}, ${pct(Math.abs(t.cost_share_pct))} of it. ${off ? `${intF.format(off)} ${off === 1 ? 'was' : 'were'}` : 'None was'} far off the market.`;
+    } else {
+      status.textContent = `${count(swaps.length, 'swap', 'swaps')} in the last ${days} days, none with a market price within 3 minutes of it, so none could be judged.`;
+    }
+    status.className = 'status sum';
+    const notes = [];
+    if (unpriced > 0 && t.swaps) notes.push(`${count(unpriced, 'swap', 'swaps')} had no market price within 3 minutes and ${unpriced === 1 ? 'is' : 'are'} not counted.`);
+    if (skipped) notes.push(`${count(skipped, 'transaction was', 'transactions were')} left out: the wallet's own balances showed no swap.`);
+    if (swaps.length + skipped >= NEWEST) notes.push(`Only the newest ${NEWEST} transactions were read.`);
+    $('view').innerHTML = `${measure(t)}
+      <section aria-labelledby="h-swaps">
+        <h2 id="h-swaps">Swaps, newest first</h2>
+        <ol class="rows" id="swaps">${swaps.map(swap).join('')}</ol>
+        ${notes.map((n) => `<p class="note">${n}</p>`).join('')}
+      </section>`;
+  }
+
+  async function get(url) {
+    try {
+      const res = await fetch(url);
+      return { status: res.status, body: await res.json() };
+    } catch {
+      return { status: 0, body: null };
+    }
+  }
+
+  const pause = (ms) => new Promise((done) => setTimeout(done, ms));
+
+  function invalid(message) {
+    $('wallet').setAttribute('aria-invalid', 'true');
+    $('wallet-err').textContent = message;
+  }
+
+  const NOT_AN_ADDRESS = 'A wallet address is 32 to 44 letters and digits, without 0, O, I or l. Check for a missing or extra character.';
+
+  $('check').addEventListener('submit', (event) => {
+    event.preventDefault();
+    const value = $('wallet').value.trim();
+    if (!ADDRESS.test(value)) {
+      invalid(value ? NOT_AN_ADDRESS : 'Paste a wallet address first.');
+      $('wallet').focus();
+      return;
+    }
+    location.href = `/w/${value}`;
+  });
+
+  document.addEventListener('click', (event) => {
+    const button = event.target.closest('.addr, .more');
+    if (!button) return;
+    const open = button.getAttribute('aria-expanded') !== 'true';
+    button.setAttribute('aria-expanded', String(open));
+    if (button.classList.contains('more')) {
+      for (const row of $(button.getAttribute('aria-controls')).querySelectorAll('[data-more]')) row.hidden = !open;
+      button.textContent = open ? button.dataset.first : button.dataset.all;
+    }
+  });
+
+  async function ledgerView() {
+    const { status, body } = await get('/api/ledger');
+    if (status !== 200 || !body) {
+      $('status').textContent = 'The ledger did not load. Reload the page in a minute.';
+      $('status').className = 'status sum';
+      $('view').hidden = true;
+      return;
+    }
+    ledger(body);
+  }
+
+  async function walletView(raw) {
+    const form = $('check'), status = $('status');
+    $('lede').hidden = true;
+    $('wallet-label').textContent = 'Check another Solana wallet address';
+    if (!ADDRESS.test(raw)) {
+      $('title').textContent = 'That is not a Solana wallet address';
+      document.title = 'Not a wallet address, Shortchange';
+      $('wallet').value = raw;
+      $('wallet-label').textContent = 'Solana wallet address';
+      invalid(NOT_AN_ADDRESS);
+      $('view').hidden = true;
+      return;
+    }
+    $('title').textContent = raw;
+    $('title').className = 'wallet';
+    $('title').translate = false;
+    document.title = `${clip(raw)} swaps, Shortchange`;
+    form.hidden = true;
+
+    // The wait is many seconds: the indicator comes up once it has lasted 300 ms and then stays 200 ms at least.
+    let shown = 0;
+    const timer = setTimeout(() => {
+      shown = performance.now();
+      status.textContent = "Reading this wallet's swaps of the last 7 days. This can take up to a minute.";
+      $('load').hidden = false;
+    }, 300);
+    const { status: code, body } = await get(`/api/audit?wallet=${encodeURIComponent(raw)}`);
+    clearTimeout(timer);
+    if (shown) await pause(Math.max(0, 200 - (performance.now() - shown)));
+    $('load').hidden = true;
+
+    if (code === 200 && body) {
+      wallet(body);
+    } else {
+      status.textContent = code === 400 ? NOT_AN_ADDRESS : 'The check did not finish: a price or transaction source did not answer. Try again in a minute.';
+      status.className = 'status sum';
+      $('view').innerHTML = '<button type="button" class="quiet" id="again">Try again</button>';
+      $('again').addEventListener('click', () => location.reload());
+    }
+    // The form comes after the result here, to check another wallet.
+    $('view').after(form);
+    form.hidden = false;
+  }
+
+  let path = location.pathname;
+  try { path = decodeURIComponent(path); } catch { /* a malformed escape stays as typed and fails the address check */ }
+  if (path.startsWith('/w/')) walletView(path.slice(3).replace(/\/$/, ''));
+  else ledgerView();
+})();
+</script>
+</body>
+</html>

@@ -8,3 +8,4 @@ description = "Audits Solana swaps after the fact: what a wallet gave, what it g
 # float_roundtrip: a price read back from a fixture or an audit line must be the number that was written.
 serde_json = { version = "1", features = ["float_roundtrip"] }
 ureq = { version = "3", features = ["json"] }
+tiny_http = "0.12"

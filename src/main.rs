@@ -1,17 +1,15 @@
-use std::{env, path::PathBuf, process::ExitCode, time::SystemTime};
+use std::{env, path::PathBuf, process::ExitCode};
 
-use shortchange::{
-    audit::{self, Candle},
-    cg, ledger, rpc, sample,
-    tx::{self, SOL},
-};
+use shortchange::{cg, ledger, rpc, sample, serve};
 
 const USAGE: &str = "usage:
   shortchange audit <wallet> [--days 7]    one JSON audit per swap of the wallet, one per line (at most 30 days)
   shortchange sample [--pools 10] [--per-pool 10] [--ledger data/ledger.jsonl]
                                            audit recent swaps of trending pools and append them to the ledger file
   shortchange ledger [--ledger data/ledger.jsonl] [--min-wallets 3]
-                                           cost per router program and fee account, as one JSON object";
+                                           cost per router program and fee account, as one JSON object
+  shortchange serve [--port 8795] [--ledger data/ledger.jsonl] [--dev]
+                                           the site on 127.0.0.1: the ledger page and a wallet's audit";
 const LEDGER: &str = "data/ledger.jsonl";
 
 fn main() -> ExitCode {
@@ -20,6 +18,7 @@ fn main() -> ExitCode {
         Some("audit") => run(&args[1..]),
         Some("sample") => run_sample(&args[1..]),
         Some("ledger") => run_ledger(&args[1..]),
+        Some("serve") => run_serve(&args[1..]),
         _ => Err(USAGE.to_string()),
     };
     match result {
@@ -48,32 +47,14 @@ fn run(args: &[String]) -> Result<(), String> {
 
     let cg = cg::Client::from_env()?;
     let rpc = rpc::Client::from_env()?;
-    let to = SystemTime::now().duration_since(SystemTime::UNIX_EPOCH).map_err(|e| e.to_string())?.as_secs() as i64;
-    let signatures = cg.wallet_signatures(wallet, to - days * 86_400, to)?;
-    let parsed = rpc.parsed(&signatures)?;
-
-    let (mut audited, mut verdicts, mut skipped) = (0, 0, 0);
-    for transaction in &parsed {
-        let Some(effect) = tx::effect(transaction, wallet) else {
-            skipped += 1;
-            continue;
-        };
-        let start = audit::minute_start(effect.timestamp);
-        let fetch = |mint: &str| -> Vec<Candle> {
-            cg.token_candles(mint, start).unwrap_or_else(|e| {
-                eprintln!("{e}");
-                Vec::new()
-            })
-        };
-        let sol = fetch(SOL);
-        let audit = audit::audit(&effect, |mint| fetch(mint), &sol);
+    let (mut audited, mut verdicts) = (0, 0);
+    let (signatures, skipped) = serve::audit_wallet(&cg, &rpc, wallet, days, None, |audit| {
         audited += 1;
         verdicts += audit.costs.is_some() as u32;
         println!("{}", audit.to_json());
-    }
+    })?;
     eprintln!(
-        "{wallet}: {} signatures, {audited} swaps audited, {verdicts} with a verdict, {} without a reference, {skipped} not the wallet's swap",
-        signatures.len(),
+        "{wallet}: {signatures} signatures, {audited} swaps audited, {verdicts} with a verdict, {} without a reference, {skipped} not the wallet's swap",
         audited - verdicts
     );
     Ok(())
@@ -113,4 +94,18 @@ fn run_ledger(args: &[String]) -> Result<(), String> {
     }
     println!("{}", ledger::aggregate(&ledger::read(&path)?, min_wallets));
     Ok(())
+}
+
+fn run_serve(args: &[String]) -> Result<(), String> {
+    let (mut port, mut path, mut dev) = (8795, PathBuf::from(LEDGER), false);
+    let mut it = args.iter();
+    while let Some(arg) = it.next() {
+        match arg.as_str() {
+            "--port" => port = it.next().and_then(|v| v.parse::<u16>().ok()).filter(|p| *p > 0).ok_or("--port takes a number from 1 to 65535")?,
+            "--ledger" => path = it.next().map(PathBuf::from).ok_or("--ledger takes a path")?,
+            "--dev" => dev = true,
+            _ => return Err(USAGE.to_string()),
+        }
+    }
+    serve::run(port, &path, dev)
 }
