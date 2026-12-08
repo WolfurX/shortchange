@@ -67,6 +67,73 @@ For wallet W and one transaction:
 5. Solana use beyond reading: fingerprint of each day's ledger written to Solana as a memo. Deploy, README with the
    required sections, video. Deploys, the public repo and the Earn edit wait on Rizki's word.
 
+## Slice 2: the after-reference, the sampler and the ledger
+
+### 2a. After-reference and verdict (`src/audit.rs`, `src/cg.rs`, `src/main.rs`, `tests/fixtures.rs`)
+- The after-reference of an asset is the close of the first candle that opens after the swap minute
+  (`start < ts <= start + 180`). The fixtures now hold those rows in the same candle lists.
+- `cost_after_usd` and `cost_after_pct`: the same sum as the before figures with every asset (SOL for the fee,
+  tips and side payments included) valued at its after-reference; stablecoins at 1.00.
+- `floor_pct` = the smaller of `cost_pct` and `cost_after_pct`: what the swap cost against whichever side of it
+  is kinder to the venue.
+- `verdict` (a string, replacing the boolean): `no_reference` (no before-reference: no costs at all),
+  `one_sided` (before only: costs, no after figures, no floor), `off_market` (`floor_pct >= 3.0`), `in_line`.
+- Each tip and side payment in the JSON gains `usd` (at the before-reference) when the audit has costs.
+- The Coingecko client fetches candles once per asset and swap: `before_timestamp = start + 180`, `limit = 7`.
+  The CLI's `audit` keeps its output shape apart from the fields above.
+- Limit, stated on the page later: on a token with a single pool, a swap's own lasting price impact shows as
+  the after-price and so reads as in line.
+
+Expected after-values (by hand, same tolerance as the table above):
+
+| Fixture | gave (after) | got (after) | cost_after_usd | cost_after_pct | floor_pct | verdict |
+|---|---|---|---|---|---|---|
+| `2kyuWhpu` | 50.210713 | 51.941672 | -1.730959 | -3.4474 | -3.4474 | in_line |
+| `5qn9rjGa` | 15.343096 | 14.805373 | 0.537723 | 3.5047 | 1.4457 | in_line |
+| `28ks6t9a` | 62.356199 | 69.820886 | -7.464688 | -11.9710 | -11.9710 | in_line |
+| `xxqZjQeN` | 12.325439 | 12.136818 | 0.188621 | 1.5303 | 0.5221 | in_line |
+| `ffSXtqqE` | 111.384801 | 107.146641 | 4.238160 | 3.8050 | 1.6173 | in_line |
+| `2M8TSiZ5` | 472.220833 | 457.835322 | 14.385511 | 3.0464 | 3.0464 | off_market |
+
+After-references, same order: SOL 61.47735020576691, 61.36771983642207, 62.287371196771616, 61.6111646084276,
+59.120291476818096, 59.037462357828524; tokens 0.05915394731878091, 0.00043041814136886,
+0.000010496824709655098, 0.000455557351790626, 0.0002718050258151605, 0.0002799532163748617.
+A fixture with its after rows removed gives `one_sided`.
+
+### 2b. Sampler (`src/sample.rs`, `src/cg.rs`, `src/main.rs`)
+`shortchange sample [--pools N] [--per-pool M] [--ledger PATH]` (defaults 10, 10, `data/ledger.jsonl`):
+- Pools: `GET /onchain/networks/solana/trending_pools?page=1`, `data[].attributes.address`, first N.
+- Trades of a pool: `GET /onchain/networks/solana/pools/{pool}/trades` (last 24 hours, up to 300 rows),
+  `data[].attributes`: `block_timestamp` ("2026-12-08T02:17:05Z"), `tx_hash`, `tx_from_address`,
+  `volume_in_usd` (a string). Take the newest M per pool that are at least 240 seconds old, at least 10 USD, and
+  whose `tx_hash` is not already in the ledger file or picked earlier in this run.
+- Parse them through Helius in batches; skip a transaction with a non-null `transactionError`; the audit subject
+  is `tx_from_address`; `tx::effect` returning `None` counts as skipped.
+- Candles are cached within the run by (mint, swap minute start).
+- Each audit is appended to the ledger as one JSON line: the audit's JSON plus `pool`, `source` (Helius's
+  `source`), `programs` (the distinct `instructions[].programId` values, in order) and `sampled_at` (unix).
+  The file and its directory are created when missing. One summary line to stderr.
+
+### 2c. Ledger (`src/ledger.rs`, `src/main.rs`, `labels.json`, `tests/ledger.rs`)
+`shortchange ledger [--ledger PATH] [--min-wallets K]` (default K = 3) prints one JSON object:
+- `totals` and `routers[]`, each with: `swaps`, `wallets` (distinct), `volume_usd` (sum of `gave_usd`),
+  `median_cost_pct`, `cost_share_pct` (sum of `cost_usd` over volume), `side_payment_share_pct`,
+  `shortfall_share_pct`, `two_sided` (swaps with a floor), `off_market`. Only records with costs count.
+- A swap's router is the first of its `programs` that is not infrastructure (System
+  `11111111111111111111111111111111`, `ComputeBudget111111111111111111111111111111`,
+  `ATokenGPvbdGVxr1b2hvZbsiqW5xWH25efTNsLJA8knL`, `TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA`,
+  `TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb`). Each router row carries `program` and `name`; the name comes
+  from `labels.json` (`programs`, compiled in with `include_str!`), otherwise it is null. Routers sort by swaps.
+- `fee_accounts[]`: every receiver of a side payment (SOL or token) seen from at least K distinct wallets, with
+  `receiver`, `name` (from `labels.json` `fee_accounts`, else null), `swaps`, `wallets`, `total_usd`,
+  `median_share_pct` (the payment's USD over that swap's `gave_usd`). Sorted by swaps.
+- `tests/ledger.rs` builds the six fixture audits in memory (programs from each fixture's transaction) and checks,
+  with K = 1: totals swaps 6, wallets 3, volume 729.572347; router "Jupiter v6" swaps 1, volume 50.210701;
+  router `FLASHX8DrLbgeR8FcfNV1F5krxYcYMUdBkrP1EPBtxB9` (name null) swaps 2, wallets 1, volume 542.851073,
+  off_market 1; router `B3111yJCeHBcA1bizdJjUFPALfhAfSRnAbJzGUtnt56A` (name null) swaps 3, wallets 1, volume
+  136.510573; fee account `8Xn4YW9vTrW3MXkLdT2vbxd3ykcpMQK5iy9RuD146H6y` swaps 2, wallets 1, total_usd 0.597211,
+  median_share_pct 0.4959 (tolerance 0.001). With K = 2 the fee account list is empty.
+
 ## Slice 1: files
 `Cargo.toml` (edition 2024; `serde_json` with `float_roundtrip`, `ureq` 3 with `json`; nothing else unless
 needed), `src/lib.rs`, `src/tx.rs` (parsed transaction to W's effect: gave, got, network fee, tips, side
