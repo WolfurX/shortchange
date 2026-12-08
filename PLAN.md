@@ -43,7 +43,17 @@ For wallet W and one transaction:
   wallet's swap": 16 of 52 transactions in a live run.)
 - A cut of the proceeds sent on in the token received (at most 5% of them) is a side payment in that token, and
   `got` counts the proceeds gross. Cuts taken from a token the wallet only passed through stay in the shortfall.
-- Out of scope in v1: token to token with no SOL or stablecoin side.
+- Out of scope in v1: token to token with no SOL or stablecoin side (verdict `token_for_token`, no figures).
+- The wallet's SOL balance change is the truth. The parsed transaction lists payments but not always their
+  refund (an account opened and closed in one go), so when no SOL reached the wallet and the listed payments
+  add up to more than it lost, the surplus is payments that came back and they are dropped.
+- Proceeds that never rest in the wallet (a token received in the route and sent on whole to an account that
+  sends nothing) still count as `got`, with `delivered_to` naming the account.
+- A wallet that gave nothing is not a swap (arbitrage round trips, fee claims).
+- Found on the first 1,900 ledger lines, each now a fixture: `47v1fjqx` (delivered proceeds, read before as a
+  100% loss), `5kMsxv5Y` (token for token with two refunded payments read as SOL income), `3Pyar3DT` (arbitrage).
+- Open: a token whose Coingecko price does not match what it trades at (`HkRQ6Q...`, 2.4 times apart, steady
+  candles with volume). After the resample, count what is left beyond 50% and decide a guard.
 
 ## Found while checking slice 1 (2026-12-08)
 - Live run on three public wallets, 3 days: 52 swaps, all parsed, 44 with a reference. Median cost 0.41% of what

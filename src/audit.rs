@@ -171,7 +171,9 @@ pub fn audit(effect: &Effect, tokens: impl Fn(&str) -> Vec<Candle>, sol: &[Candl
     let before = price_effect(effect, &|mint| reference(candles_of(mint), start));
     let age_s = before.references.iter().map(|r| start - r.candle_ts).max();
     let mut after_references = Vec::new();
-    let costs = (!before.missing && before.gave_usd > 0.0).then(|| {
+    // With no SOL or stablecoin on either side both values rest on a token candle, and the two errors add up.
+    let anchored = effect.gave.iter().chain(&effect.got).any(|a| a.mint == SOL || a.mint == USDC || a.mint == USDT);
+    let costs = (anchored && !before.missing && before.gave_usd > 0.0).then(|| {
         let cost_usd = before.gave_usd - before.got_usd;
         let cost_pct = cost_usd / before.gave_usd * 100.0;
         let later = price_effect(effect, &|mint| after_reference(candles_of(mint), start));
@@ -198,8 +200,12 @@ pub fn audit(effect: &Effect, tokens: impl Fn(&str) -> Vec<Candle>, sol: &[Candl
 }
 
 impl Audit {
-    /// `no_reference`, `one_sided` (before only), `off_market` or `in_line`.
+    /// `token_for_token` (not priced in v1), `no_reference`, `one_sided` (before only), `off_market` or `in_line`.
     pub fn verdict(&self) -> &'static str {
+        let e = &self.effect;
+        if !e.gave.iter().chain(&e.got).any(|a| a.mint == SOL || a.mint == USDC || a.mint == USDT) {
+            return "token_for_token";
+        }
         match self.costs.as_ref().map(|c| c.floor_pct) {
             None => "no_reference",
             Some(None) => "one_sided",
@@ -244,6 +250,7 @@ impl Audit {
                 }
                 v
             }).collect::<Vec<_>>(),
+            "delivered_to": e.delivered_to,
             "rent_locked": payments(&e.rent_locked),
             "stablecoins_at": 1.0,
             "references": reference(&self.references),

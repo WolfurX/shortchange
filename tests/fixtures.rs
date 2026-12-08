@@ -106,6 +106,48 @@ fn token_for_wrapped_sol_with_one_percent_fee() {
     assert!(effect.rent_locked.is_empty());
 }
 
+/// The proceeds went straight on to another wallet: the swap still got them, and a rent payment the
+/// chain shows as refunded (the wallet's SOL did not change) is not income.
+#[test]
+fn token_for_usdc_delivered_to_another_wallet() {
+    let (effect, audit) = check("47v1fjqx", [248.966601, 0.0, 0.0, 0.0, 245.336647, 3.629954, 1.4580]);
+    assert_eq!(effect.got.len(), 1);
+    assert_eq!(effect.got[0].mint, "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v");
+    assert!(effect.delivered_to.as_deref().is_some_and(|r| r.starts_with("DDTQ6hC2")));
+    assert!(effect.side_payments.is_empty() && effect.rent_locked.is_empty());
+    let c = audit.costs.as_ref().unwrap();
+    close(c.after.as_ref().unwrap().cost_usd, -1.866470, "cost after");
+    close(c.floor_pct.unwrap(), -0.7666, "floor");
+}
+
+/// Token for token: no SOL leg, and two listed SOL payments that the wallet's balance shows never
+/// left it are dropped.
+#[test]
+fn token_for_token_without_a_sol_leg() {
+    let fixture = load("5kMsxv5Y");
+    let effect = tx::effect(&fixture["transaction"], fixture["wallet"].as_str().unwrap()).unwrap();
+    assert_eq!(effect.gave.len(), 1);
+    assert!(effect.gave[0].mint.starts_with("HkRQ6Q"));
+    close(effect.gave[0].amount, 60_000.0, "gave");
+    assert_eq!(effect.got.len(), 1);
+    assert!(effect.got[0].mint.starts_with("FZqdw6"));
+    close(effect.got[0].amount, 138_328.326046, "got");
+    assert_eq!(effect.fee_lamports, 17_393);
+    assert!(effect.side_payments.is_empty() && effect.tips.is_empty() && effect.rent_locked.is_empty());
+    // Both sides would rest on a token candle, so v1 gives no figure.
+    let tokens = &fixture["coingecko_minute_candles"];
+    let audit = audit::audit(&effect, |mint| audit::candles(&tokens[mint]), &audit::candles(&fixture["sol_reference"]["candles"]));
+    assert!(audit.costs.is_none());
+    assert_eq!(audit.verdict(), "token_for_token");
+}
+
+/// An arbitrage round trip leaves the wallet with gains and nothing given: not a swap to audit.
+#[test]
+fn gains_with_nothing_given_is_not_a_swap() {
+    let fixture = load("3Pyar3DT");
+    assert!(tx::effect(&fixture["transaction"], fixture["wallet"].as_str().unwrap()).is_none());
+}
+
 #[test]
 fn stale_or_missing_reference_gives_no_verdict() {
     let fixture = load("5qn9rjGa");

@@ -60,6 +60,8 @@ pub struct Effect {
     pub tips: Vec<Payment>,
     pub side_payments: Vec<Payment>,
     pub token_side_payments: Vec<TokenPayment>,
+    /// Set when the proceeds never rested in the wallet but went straight on to this account.
+    pub delivered_to: Option<String>,
     /// SOL put into the wallet's own new token accounts. The wallet gets it back when it closes
     /// the account, so it is neither part of the trade nor a cost.
     pub rent_locked: Vec<Payment>,
@@ -166,7 +168,11 @@ pub fn effect(tx: &Value, wallet: &str) -> Option<Effect> {
         })
         .collect();
 
-    let (mut tips, mut side_payments, mut rent_locked) = (Vec::new(), Vec::new(), Vec::new());
+    // SOL can only be proceeds if some reached the wallet: unwrapped from its own account, or sent
+    // by a third party.
+    let sol_arrived = wrapped_out < 0 || parties.iter().any(|(party, _, back)| *back > 0 && !own_token_accounts.contains(&party.as_str()));
+
+    let (mut tips, mut side_payments, mut rent_locked): (Vec<Payment>, Vec<Payment>, Vec<Payment>) = (Vec::new(), Vec::new(), Vec::new());
     for (receiver, out, back) in parties {
         if out == 0 {
             continue;
@@ -197,6 +203,20 @@ pub fn effect(tx: &Value, wallet: &str) -> Option<Effect> {
         }
     }
 
+    // The parsed transaction lists a payment but not always its refund (an account opened and closed
+    // in one go), so the listed payments can add up to more than the wallet lost. Its balance change
+    // is the truth: with no SOL arriving, a surplus means listed payments that came back.
+    if sol > 0 && !sol_arrived {
+        for list in [&mut side_payments, &mut rent_locked] {
+            while sol > 0 && list.last().is_some_and(|p| p.lamports as i128 <= sol) {
+                sol -= list.pop().map_or(0, |p| p.lamports as i128);
+            }
+        }
+        if sol <= MAX_RENT {
+            sol = 0;
+        }
+    }
+
     // A small cut of the proceeds sent on in the token received (a fee account paid in USDC, say).
     let mut token_side_payments: Vec<TokenPayment> = Vec::new();
     for (mint, raw, decimals) in changes.iter_mut().filter(|c| c.1 > 0) {
@@ -224,7 +244,34 @@ pub fn effect(tx: &Value, wallet: &str) -> Option<Effect> {
     for (mint, raw, decimals) in &changes {
         put(mint, *raw, *decimals);
     }
-    if gave.len() + got.len() < 2 {
+    // Proceeds that never rested in the wallet: a token it received in the route and sent on, whole,
+    // to an account that sends nothing in this transaction. Smaller sends of that token to other such
+    // accounts are cuts of the proceeds.
+    let mut delivered_to = None;
+    if got.is_empty() {
+        let sends_tokens = |account: &str| token_transfers.iter().any(|t| t["fromUserAccount"].as_str() == Some(account));
+        let mut sent: Vec<(&str, &str, f64)> = Vec::new();
+        for t in token_transfers {
+            let (Some(mint), Some(to), Some(amount)) = (t["mint"].as_str(), t["toUserAccount"].as_str(), t["tokenAmount"].as_f64()) else { continue };
+            let passed_through = mint != SOL
+                && !changes.iter().any(|c| c.0 == mint && c.1 != 0)
+                && token_transfers.iter().any(|r| r["mint"].as_str() == Some(mint) && r["toUserAccount"].as_str() == Some(wallet));
+            if t["fromUserAccount"].as_str() == Some(wallet) && to != wallet && passed_through && !sends_tokens(to) {
+                sent.push((mint, to, amount));
+            }
+        }
+        let total: f64 = sent.iter().map(|s| s.2).sum();
+        let largest = sent.iter().copied().max_by(|a, b| a.2.total_cmp(&b.2))?;
+        if sent.iter().any(|s| s.0 != largest.0) || total - largest.2 > total * MAX_TOKEN_CUT {
+            return None;
+        }
+        for (mint, receiver, amount) in sent.iter().filter(|s| s.1 != largest.1) {
+            token_side_payments.push(TokenPayment { receiver: receiver.to_string(), mint: mint.to_string(), amount: *amount });
+        }
+        got.push(Amount { mint: largest.0.to_string(), amount: total });
+        delivered_to = Some(largest.1.to_string());
+    }
+    if gave.is_empty() {
         return None;
     }
     Some(Effect {
@@ -237,6 +284,7 @@ pub fn effect(tx: &Value, wallet: &str) -> Option<Effect> {
         tips,
         side_payments,
         token_side_payments,
+        delivered_to,
         rent_locked,
     })
 }
