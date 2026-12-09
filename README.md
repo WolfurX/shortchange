@@ -6,6 +6,8 @@ one after, and says how much never came back. It samples Coingecko's trending So
 and keeps a public ledger of what swaps cost per app, router and fee account. Any wallet or single
 swap can be checked on request, by a person on the page or by another AI agent over MCP.
 
+Live: https://shortchange.pages.dev (agents: `https://shortchange.pages.dev/mcp`)
+
 Built for the Coingecko Long Tail hackathon, AI Agents track.
 
 ![The ledger: cost by app and router, accounts that take a cut, fills furthest off the market](docs/ledger.png)
