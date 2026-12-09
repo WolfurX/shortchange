@@ -2,6 +2,7 @@
 name = "shortchange"
 version = "0.1.0"
 edition = "2024"
+license = "MIT"
 description = "Audits Solana swaps after the fact: what a wallet gave, what it got, and how that compares with the market a minute earlier"
 
 [dependencies]

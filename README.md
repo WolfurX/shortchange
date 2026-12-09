@@ -144,3 +144,5 @@ transactions and candles saved from the two APIs.
 ![The swap page on a phone](docs/swap-phone.png)
 
 Data by [Coingecko API](https://www.coingecko.com/en/api/). Transactions read from Solana.
+
+MIT license, see [LICENSE](LICENSE).
