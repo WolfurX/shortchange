@@ -1,3 +1,4 @@
+pub mod anchor;
 pub mod audit;
 pub mod cg;
 pub mod claim;

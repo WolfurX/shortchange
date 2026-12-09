@@ -19,7 +19,7 @@ use serde_json::{Value, json};
 
 use crate::{
     audit::{self, Audit, Candle},
-    cg, claim, guard, ledger, mcp, rpc,
+    anchor, cg, claim, guard, ledger, mcp, rpc,
     tx::{self, SOL},
 };
 
@@ -32,6 +32,7 @@ const TOO_MANY: &str = "too many audits from this address in the last 10 minutes
 const COINGECKO_CALLS: u32 = 10_000;
 pub const SAMPLER_CALLS: u32 = 6_000;
 const HELIUS_REQUESTS: u32 = 1_500;
+const ANCHORS_SHOWN: usize = 5;
 /// The largest MCP message read, in bytes.
 const MCP_BODY: u64 = 65_536;
 /// Coingecko requests in flight at once while a wallet is audited.
@@ -331,7 +332,11 @@ fn respond(request: &tiny_http::Request, ledger: &Path, page: &str, dev: bool, k
         "/" => reply(page, 200, "text/html; charset=utf-8"),
         p if p.starts_with("/w/") || p.starts_with("/s/") => reply(page, 200, "text/html; charset=utf-8"),
         "/api/ledger" => match ledger_json(ledger) {
-            Ok(body) => json_reply(&body, 200),
+            Ok(mut body) => {
+                // The newest fingerprints sent to Solana, newest first.
+                body["anchors"] = anchor::read(&anchor::file_beside(ledger)).into_iter().rev().take(ANCHORS_SHOWN).collect();
+                json_reply(&body, 200)
+            }
             Err(e) => json_reply(&json!({"error": e}), 500),
         },
         "/api/audit" => {
@@ -401,6 +406,14 @@ pub fn run(bind: &str, port: u16, ledger: &Path, dev: bool) -> Result<(), String
                 while let Ok(mut request) = server.recv() {
                     let response = if !guard::admitted(origin_key(), header(&request, "x-shortchange-origin")) {
                         reply("forbidden", 403, "text/plain")
+                    } else if request.url() == "/ledger.jsonl" && *request.method() == tiny_http::Method::Get {
+                        // The whole file, streamed: what the fingerprints on Solana are checked against.
+                        let _ = match std::fs::File::open(&ledger) {
+                            Ok(file) if audit_allowed(&client(&request)) => request.respond(tiny_http::Response::from_file(file).with_header(tiny_http::Header::from_bytes("content-type", "application/x-ndjson").expect("ascii header"))),
+                            Ok(_) => request.respond(json_reply(&json!({"error": TOO_MANY}), 429)),
+                            Err(_) => request.respond(reply("not found", 404, "text/plain")),
+                        };
+                        continue;
                     } else if request.url().split('?').next() == Some("/mcp") {
                         mcp_reply(&mut request, &ledger)
                     } else {

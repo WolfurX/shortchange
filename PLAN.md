@@ -330,6 +330,17 @@ swaps, median 0.92%, cost 1.29%, 13 off market. Relayers: `AgmLJBMD...` 93 swaps
   a second address has its own count, `/.env`, `/.git/HEAD`, `/data/ledger.jsonl` and the dev route give 404.
 - Attribution: "Data by Coingecko API" linked to coingecko.com/en/api/, the name spelled as the brand guide spells it.
 
+## Slice 6: the ledger's fingerprint on Solana (2026-12-09)
+Rizki's answers (2026-12-09): deploy on struk's box behind a new Pages project; memos signed by struk's anchor
+wallet `6iEXfU...`; repo private now, public with the submission; Earn edit after he sees the draft.
+- `src/anchor.rs` (lifted from struk's): once a UTC day, before the day's first sampling round, the SHA-256 of the
+  ledger file up to its last whole line goes out as a memo `shortchange:v1:<day>:<lines>:<bytes>:<sha256>`, recorded
+  in `anchors.jsonl` beside the ledger. The file is append-only, so `fingerprint --bytes N` checks any earlier memo.
+  A re-audit that rewrites the ledger breaks that for older memos; it is done before the deployed ledger starts.
+- `/ledger.jsonl` streams the file (counted by the per-address limit); `/api/ledger` carries the newest 5 anchors.
+- Checked: fingerprint equals `sha256sum` on the real file; one memo sent on mainnet from a scratch copy
+  (`chCv2g8XxHtb...`, slot 479232622, fee 5,000 lamports, the memo in the program log).
+
 ## Slice 1: files
 `Cargo.toml` (edition 2024; `serde_json` with `float_roundtrip`, `ureq` 3 with `json`; nothing else unless
 needed), `src/lib.rs`, `src/tx.rs` (parsed transaction to W's effect: gave, got, network fee, tips, side

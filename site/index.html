@@ -189,6 +189,7 @@ summary:active{background:var(--line)}
       <li>A transaction with one signer whose tokens only moved between pools (an arbitrage loop) is skipped.</li>
       <li>SOL sent to an account that took no token fee in the same swap counts as a side payment, even if that account lent it earlier.</li>
       <li>A router, app or fee account has a name only where a public source shows its address; the sources are in the repository's labels.json. Everything else is shown by address.</li>
+      <li>Once a UTC day the SHA-256 of the ledger file, as far as its last whole line, is written to Solana as a memo. The file only grows, so its first bytes still hash to every earlier memo: <span translate="no">head -c BYTES ledger.jsonl | sha256sum</span>.</li>
       <li>A wallet check reads the newest 60 swaps of the last 7 days. Swaps a relayer sent for the wallet are found only among its newest 100 transactions.</li>
     </ul>
     <p id="held" class="n"></p>
@@ -386,10 +387,12 @@ summary:active{background:var(--line)}
     const cost = (t.cost_share_pct / 100) * t.volume_usd;
     const middle = ok(t.median_cost_pct) ? ` The middle swap ${cents(t.median_cost_pct) < 0 ? `came out ${pct(-t.median_cost_pct)} ahead` : `lost ${pct(t.median_cost_pct)}`}.` : '';
     const span = at(s.first_swap_ts, dayTime) && at(s.last_swap_ts, dayTime) ? `<p class="note">Sampled from trending Solana pools between ${at(s.first_swap_ts, dayTime)} and ${at(s.last_swap_ts, dayTime)}.</p>` : '';
+    const mark = (d.anchors || [])[0];
+    const sealed = mark && mark.signature && mark.sha256 ? `<p class="note">Fingerprint of the first ${intF.format(mark.lines)} lines written to Solana on ${esc(mark.day)}: <a href="https://solscan.io/tx/${encodeURIComponent(mark.signature)}" rel="noopener"><span translate="no">${esc(mark.sha256.slice(0, 16))}</span></a>. <a href="/ledger.jsonl">Download the ledger</a>.</p>` : '';
     let h = `<section aria-labelledby="h-sum">
       <h2 id="h-sum">The ledger so far</h2>
       <p class="sum">${count(t.swaps, 'swap', 'swaps')} by ${count(t.wallets, 'wallet', 'wallets')} put in ${usd(t.volume_usd)} and came out ${short(cost)}, ${pct(Math.abs(t.cost_share_pct))} of it.${middle}</p>
-      ${measure(t)}${span}
+      ${measure(t)}${span}${sealed}
     </section>`;
 
     h += `<section aria-labelledby="h-routers">

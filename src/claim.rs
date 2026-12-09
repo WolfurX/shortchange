@@ -48,7 +48,7 @@ fn asset(value: f64, mint: &str) -> String {
 }
 
 /// Civil date and time of unix seconds, UTC (Howard Hinnant's algorithm): there is no date crate.
-fn civil(ts: i64) -> (i64, i64, i64, i64, i64, i64) {
+pub(crate) fn civil(ts: i64) -> (i64, i64, i64, i64, i64, i64) {
     let (days, secs) = (ts.div_euclid(86_400), ts.rem_euclid(86_400));
     let z = days + 719_468;
     let era = z.div_euclid(146_097);

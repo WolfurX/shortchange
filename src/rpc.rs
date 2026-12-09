@@ -64,6 +64,21 @@ impl Client {
         Ok(body.as_array().cloned().unwrap_or_default())
     }
 
+    /// One JSON-RPC call to the node; the result, or the node's error.
+    pub fn call(&self, method: &str, params: Value) -> Result<Value, String> {
+        budget()?;
+        let mut response = self
+            .agent
+            .post(format!("{RPC_URL}?api-key={}", self.key))
+            .send_json(json!({"jsonrpc": "2.0", "id": 1, "method": method, "params": params}))
+            .map_err(|e| format!("{method}: {}", e.to_string().replace(&self.key, "<key>")))?;
+        let answer: Value = response.body_mut().read_json().map_err(|e| format!("{method}: {e}"))?;
+        match answer.get("error") {
+            Some(error) => Err(format!("{method}: {error}")),
+            None => Ok(answer["result"].clone()),
+        }
+    }
+
     /// Who signed each transaction, the sender first. One the node does not return is left out.
     pub fn signers(&self, signatures: &[String]) -> Result<HashMap<String, Vec<String>>, String> {
         let mut out = HashMap::new();

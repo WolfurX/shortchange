@@ -61,7 +61,9 @@ shortchange audit <wallet> [--days 7]      audit a wallet's swaps, one JSON line
 shortchange sample                         one sampling round into the ledger
 shortchange ledger                         the ledger's totals as JSON
 shortchange reaudit --from OLD.jsonl       audit an older ledger again after a rule change
-cargo test                                 48 tests, no network
+shortchange fingerprint [--bytes N]        lines, bytes and SHA-256 of the ledger, to check a memo against
+shortchange anchor                         send today's fingerprint as a memo (needs SHORTCHANGE_KEYPAIR)
+cargo test                                 53 tests, no network
 ```
 
 ## For other agents (MCP)
@@ -109,6 +111,11 @@ indexed is missing from the rows, so amounts always come from the transaction.
   transaction's signers. Arbitrage loops (one signer, tokens only moving between pools) are skipped.
 - Side payments are attributed to their receiving accounts, which is how the ledger shows what each
   fee account takes.
+- Once a UTC day the agent writes the ledger's fingerprint to Solana as a memo transaction, built
+  and signed by hand (no SDK): `shortchange:v1:<day>:<lines>:<bytes>:<sha256>`. The ledger file only
+  grows, so its first `<bytes>` bytes hash to every earlier memo. Download `/ledger.jsonl` from the
+  site and check with `shortchange fingerprint --ledger ledger.jsonl --bytes <bytes>` or
+  `head -c <bytes> ledger.jsonl | sha256sum`. The page links the newest memo.
 - Rent locked in the wallet's own token accounts is listed apart and never counted as a cost.
 - Program, relayer and fee account names come from `labels.json`, each with a public source that
   shows the address. Everything else is shown by address.
