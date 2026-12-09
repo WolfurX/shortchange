@@ -156,3 +156,25 @@ fn a_line_still_being_written_is_left_out() {
     std::fs::write(&path, "{\"a\":1}\n{\"a\":\n").unwrap();
     assert!(ledger::read(&path).is_err());
 }
+
+/// The site reads the ledger with `read_slim`, which keeps only what the ledger page needs so the
+/// file can grow. Everything computed from it must equal the same thing computed from the whole records.
+#[test]
+fn the_slim_read_gives_the_same_ledger() {
+    let mut all: Vec<Value> = FIXTURES.iter().chain(&["3Xvo78UZ", "2YRR4tv5"]).map(|n| record(n)).collect();
+    all.push(json!({"signature": "s1", "wallet": "w1", "timestamp": 1796000000, "skipped": "not_the_senders_swap", "pool": "p"}));
+    all.push(json!({"signature": "s2", "wallet": "w2", "timestamp": 1796900000, "verdict": "no_reference", "programs": [FLASH]}));
+    let path = std::path::Path::new(env!("CARGO_TARGET_TMPDIR")).join("slim.jsonl");
+    fs::write(&path, all.iter().map(|r| format!("{r}\n")).collect::<String>()).unwrap();
+
+    let (whole, slim) = (ledger::read(&path).unwrap(), ledger::read_slim(&path).unwrap());
+    assert_eq!(whole, all);
+    assert_eq!(slim.len(), whole.len());
+    assert_eq!(ledger::aggregate(&slim, 1), ledger::aggregate(&whole, 1));
+    assert_eq!(ledger::sample(&slim), ledger::sample(&whole));
+    assert_eq!(ledger::worst(&slim, 20), ledger::worst(&whole, 20));
+    assert!(!ledger::worst(&whole, 20).is_empty());
+    // A record that is not far off the market drops its evidence.
+    let in_line = slim.iter().find(|r| r["verdict"] == "in_line").unwrap();
+    assert!(in_line.get("references").is_none());
+}

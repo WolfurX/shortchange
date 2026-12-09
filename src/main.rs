@@ -132,7 +132,7 @@ fn run_ledger(args: &[String]) -> Result<(), String> {
             _ => return Err(USAGE.to_string()),
         }
     }
-    println!("{}", ledger::aggregate(&ledger::read(&path)?, min_wallets));
+    println!("{}", ledger::aggregate(&ledger::read_slim(&path)?, min_wallets));
     Ok(())
 }
 

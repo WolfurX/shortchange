@@ -168,11 +168,20 @@ pub fn audit_swap(cg: &cg::Client, rpc: &rpc::Client, signature: &str) -> Result
 }
 
 /// `/api/ledger`: the aggregate, what the file holds and the worst fills.
+/// The ledger page's JSON. Worked out again only when the file has grown, and by one request at a
+/// time: the others wait for that answer instead of each reading the whole file.
 fn ledger_json(path: &Path) -> Result<Value, String> {
-    let records = ledger::read(path)?;
+    static LAST: Mutex<Option<(u64, Value)>> = Mutex::new(None);
+    let size = std::fs::metadata(path).map_err(|e| format!("{}: {e}", path.display()))?.len();
+    let mut last = LAST.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
+    if let Some((_, body)) = last.as_ref().filter(|(at, _)| *at == size) {
+        return Ok(body.clone());
+    }
+    let records = ledger::read_slim(path)?;
     let mut out = ledger::aggregate(&records, MIN_WALLETS);
     out["sample"] = ledger::sample(&records);
     out["worst"] = ledger::worst(&records, WORST_FILLS).into();
+    *last = Some((size, out.clone()));
     Ok(out)
 }
 

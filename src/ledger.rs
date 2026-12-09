@@ -1,6 +1,10 @@
 //! The ledger: what swaps cost per router program and per fee account, from the sampler's JSONL file.
 
-use std::{fs, path::Path};
+use std::{
+    fs,
+    io::{BufRead, BufReader},
+    path::Path,
+};
 
 use serde_json::{Map, Value, json};
 
@@ -30,6 +34,57 @@ pub fn read(path: &Path) -> Result<Vec<Value>, String> {
         .filter(|(_, l)| !l.trim().is_empty())
         .map(|(i, l)| serde_json::from_str(l).map_err(|e| format!("{} line {}: {e}", path.display(), i + 1)))
         .collect()
+}
+
+/// The records of a ledger file with only what `aggregate`, `sample` and `worst` read, so a file of
+/// many thousands of lines stays small in memory: a record far off the market is kept whole (the
+/// page shows its evidence), every other one keeps its verdict, wallet, router, costs and side payments.
+pub fn read_slim(path: &Path) -> Result<Vec<Value>, String> {
+    let labels: Value = serde_json::from_str(LABELS).unwrap_or(Value::Null);
+    let file = fs::File::open(path).map_err(|e| format!("{}: {e}", path.display()))?;
+    let mut reader = BufReader::new(file);
+    let (mut records, mut line, mut number) = (Vec::new(), String::new(), 0);
+    loop {
+        line.clear();
+        number += 1;
+        match reader.read_line(&mut line) {
+            Ok(0) => break,
+            Ok(_) if !line.ends_with('\n') => break, // a line still being written
+            Ok(_) if line.trim().is_empty() => continue,
+            Ok(_) => {}
+            Err(e) => return Err(format!("{}: {e}", path.display())),
+        }
+        let record: Value = serde_json::from_str(&line).map_err(|e| format!("{} line {number}: {e}", path.display()))?;
+        if record["verdict"] == "off_market" {
+            records.push(record);
+            continue;
+        }
+        let mut slim = Map::new();
+        for key in ["verdict", "wallet", "relayer", "timestamp", "skipped"] {
+            if let Some(value) = record.get(key) {
+                slim.insert(key.into(), value.clone());
+            }
+        }
+        if record["verdict"] == "in_line" {
+            // Only the program the record is filed under: `router` finds it again as the first.
+            if let Some((address, "programs")) = router(&record, &labels) {
+                slim.insert("programs".into(), json!([address]));
+            }
+            let costs: Map<String, Value> = ["gave_usd", "cost_usd", "cost_pct", "side_payments_usd", "execution_shortfall_usd"]
+                .iter()
+                .filter_map(|key| Some((key.to_string(), record["costs"].get(*key)?.clone())))
+                .collect();
+            slim.insert("costs".into(), costs.into());
+            for key in ["side_payments", "token_side_payments"] {
+                let paid: Vec<Value> = record[key].as_array().into_iter().flatten().map(|p| json!({"receiver": p["receiver"], "usd": p["usd"]})).collect();
+                if !paid.is_empty() {
+                    slim.insert(key.into(), paid.into());
+                }
+            }
+        }
+        records.push(slim.into());
+    }
+    Ok(records)
 }
 
 fn median(mut values: Vec<f64>) -> Option<f64> {
