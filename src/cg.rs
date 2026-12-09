@@ -5,8 +5,11 @@ use std::time::Duration;
 use serde_json::Value;
 
 use crate::audit::{Candle, MAX_AGE_S, candles};
+use crate::guard;
 use crate::tx::SOL;
 
+/// Calls to Coingecko today. Without a limit until the server sets one.
+pub static CALLS: guard::Daily = guard::Daily::new(u32::MAX);
 const BASE: &str = "https://pro-api.coingecko.com/api/v3";
 const SOLANA: &str = "/onchain/networks/solana";
 /// The busiest SOL/USDC pool: SOL's own token candles are sparse.
@@ -27,6 +30,9 @@ impl Client {
 
     /// The key goes in a header, but errors are scrubbed of it all the same.
     fn get(&self, path: &str) -> Result<Value, String> {
+        if !CALLS.take(guard::now()) {
+            return Err("the day's budget of Coingecko calls is used up; it starts again at 00:00 UTC".to_string());
+        }
         let mut response = self
             .agent
             .get(format!("{BASE}{path}"))

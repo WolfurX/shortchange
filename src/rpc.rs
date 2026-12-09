@@ -6,6 +6,10 @@ use std::time::Duration;
 
 use serde_json::{Value, json};
 
+use crate::guard;
+
+/// Requests to Helius today. Without a limit until the server sets one.
+pub static CALLS: guard::Daily = guard::Daily::new(u32::MAX);
 const URL: &str = "https://api.helius.xyz/v0/transactions";
 /// Helius takes at most this many signatures per request.
 const BATCH: usize = 100;
@@ -17,6 +21,11 @@ const RPC_BATCH: usize = 25;
 pub struct Client {
     key: String,
     agent: ureq::Agent,
+}
+
+/// One request counted against the day's budget, or the reason it is refused.
+fn budget() -> Result<(), String> {
+    if CALLS.take(guard::now()) { Ok(()) } else { Err("the day's budget of Helius requests is used up; it starts again at 00:00 UTC".to_string()) }
 }
 
 impl Client {
@@ -31,6 +40,7 @@ impl Client {
     pub fn parsed(&self, signatures: &[String]) -> Result<Vec<Value>, String> {
         let mut out = Vec::new();
         for batch in signatures.chunks(BATCH) {
+            budget()?;
             let mut response = self
                 .agent
                 .post(format!("{URL}?api-key={}", self.key))
@@ -44,6 +54,7 @@ impl Client {
 
     /// The newest 100 transactions the wallet is part of, parsed.
     pub fn history(&self, wallet: &str) -> Result<Vec<Value>, String> {
+        budget()?;
         let mut response = self
             .agent
             .get(format!("{HISTORY_URL}/{wallet}/transactions?api-key={}&limit=100", self.key))
@@ -62,6 +73,7 @@ impl Client {
                 .enumerate()
                 .map(|(id, s)| json!({"jsonrpc": "2.0", "id": id, "method": "getTransaction", "params": [s, {"encoding": "json", "maxSupportedTransactionVersion": 1}]}))
                 .collect();
+            budget()?;
             let mut response = self
                 .agent
                 .post(format!("{RPC_URL}?api-key={}", self.key))

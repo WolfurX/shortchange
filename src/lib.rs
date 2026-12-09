@@ -1,6 +1,7 @@
 pub mod audit;
 pub mod cg;
 pub mod claim;
+pub mod guard;
 pub mod ledger;
 pub mod mcp;
 pub mod rpc;

@@ -1,6 +1,6 @@
 use std::{env, path::PathBuf, process::ExitCode};
 
-use shortchange::{cg, ledger, rpc, sample, serve};
+use shortchange::{cg, guard, ledger, rpc, sample, serve};
 
 const USAGE: &str = "usage:
   shortchange audit <wallet> [--days 7]    one JSON audit per swap of the wallet, one per line (at most 30 days)
@@ -12,10 +12,11 @@ const USAGE: &str = "usage:
                                            audit the swaps of an older ledger file again, after a change to the rules
   shortchange ledger [--ledger data/ledger.jsonl] [--min-wallets 3]
                                            cost per router program and fee account, as one JSON object
-  shortchange serve [--port 8795] [--ledger data/ledger.jsonl] [--sample-every MINUTES] [--dev]
+  shortchange serve [--port 8795] [--ledger data/ledger.jsonl] [--dev]
+                    [--sample-every MINUTES] [--pools 20] [--per-pool 5]
                                            the site on 127.0.0.1: the ledger page, a wallet's or a swap's audit, and the
-                                           MCP endpoint at /mcp; with --sample-every it also samples 20 pools by 20
-                                           swaps into the ledger on that interval";
+                                           MCP endpoint at /mcp; with --sample-every it also samples the trending pools
+                                           into the ledger on that interval, inside a daily budget of API calls";
 const LEDGER: &str = "data/ledger.jsonl";
 
 fn main() -> ExitCode {
@@ -101,7 +102,7 @@ fn run_sample(args: &[String]) -> Result<(), String> {
     }
     let cg = cg::Client::from_env()?;
     let rpc = rpc::Client::from_env()?;
-    eprintln!("{}", sample::run(&cg, &rpc, pools, per_pool, &ledger)?);
+    eprintln!("{} ({} Coingecko calls)", sample::run(&cg, &rpc, pools, per_pool, &ledger)?, cg::CALLS.used(guard::now()));
     Ok(())
 }
 
@@ -137,7 +138,7 @@ fn run_ledger(args: &[String]) -> Result<(), String> {
 }
 
 fn run_serve(args: &[String]) -> Result<(), String> {
-    let (mut port, mut path, mut dev, mut every) = (8795, PathBuf::from(LEDGER), false, None);
+    let (mut port, mut path, mut dev, mut every, mut pools, mut per_pool) = (8795, PathBuf::from(LEDGER), false, None, 20, 5);
     let mut it = args.iter();
     while let Some(arg) = it.next() {
         match arg.as_str() {
@@ -145,6 +146,8 @@ fn run_serve(args: &[String]) -> Result<(), String> {
             "--ledger" => path = it.next().map(PathBuf::from).ok_or("--ledger takes a path")?,
             "--dev" => dev = true,
             "--sample-every" => every = Some(number(&mut it, "--sample-every", 1)?),
+            "--pools" => pools = number(&mut it, "--pools", 1)?,
+            "--per-pool" => per_pool = number(&mut it, "--per-pool", 1)?,
             _ => return Err(USAGE.to_string()),
         }
     }
@@ -153,9 +156,13 @@ fn run_serve(args: &[String]) -> Result<(), String> {
         let (cg, rpc, ledger) = (cg::Client::from_env()?, rpc::Client::from_env()?, path.clone());
         std::thread::spawn(move || {
             loop {
-                match sample::run(&cg, &rpc, 20, 20, &ledger) {
-                    Ok(line) => eprintln!("sampled: {line}"),
-                    Err(e) => eprintln!("sampling failed: {e}"),
+                if cg::CALLS.used(guard::now()) >= serve::SAMPLER_CALLS {
+                    eprintln!("sampling paused: its share of the day's Coingecko calls is used");
+                } else {
+                    match sample::run(&cg, &rpc, pools, per_pool, &ledger) {
+                        Ok(line) => eprintln!("sampled: {line} ({} Coingecko calls today)", cg::CALLS.used(guard::now())),
+                        Err(e) => eprintln!("sampling failed: {e}"),
+                    }
                 }
                 std::thread::sleep(std::time::Duration::from_secs(minutes as u64 * 60));
             }

@@ -45,9 +45,13 @@ cargo build --release
 ./target/release/shortchange serve --sample-every 10
 ```
 
-Open http://127.0.0.1:8795. The ledger fills as the agent samples: 20 trending pools by 20 swaps
-every 10 minutes, into `data/ledger.jsonl`. Paste a wallet address or a transaction signature to
-audit it.
+Open http://127.0.0.1:8795. The ledger fills as the agent samples: 20 trending pools by 5 swaps
+every 10 minutes, into `data/ledger.jsonl` (`--pools` and `--per-pool` change the size). Paste a
+wallet address or a transaction signature to audit it.
+
+The server keeps its own spending in check: at most 10,000 Coingecko calls and 1,500 Helius requests
+per UTC day, of which the sampler may use 6,000 Coingecko calls, and 20 audits per client address in
+10 minutes. Past a limit it refuses and says so.
 
 Other commands:
 
@@ -57,7 +61,7 @@ shortchange audit <wallet> [--days 7]      audit a wallet's swaps, one JSON line
 shortchange sample                         one sampling round into the ledger
 shortchange ledger                         the ledger's totals as JSON
 shortchange reaudit --from OLD.jsonl       audit an older ledger again after a rule change
-cargo test                                 44 tests, no network
+cargo test                                 48 tests, no network
 ```
 
 ## For other agents (MCP)

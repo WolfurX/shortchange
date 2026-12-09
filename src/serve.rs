@@ -8,7 +8,7 @@ use std::{
     io::Read,
     path::Path,
     sync::{
-        Arc, Mutex,
+        Arc, LazyLock, Mutex,
         atomic::{AtomicUsize, Ordering},
     },
     thread,
@@ -19,10 +19,19 @@ use serde_json::{Value, json};
 
 use crate::{
     audit::{self, Audit, Candle},
-    cg, claim, ledger, mcp, rpc,
+    cg, claim, guard, ledger, mcp, rpc,
     tx::{self, SOL},
 };
 
+/// Audits one client address may start in `AUDIT_WINDOW`. Answers still kept are not counted.
+const AUDITS: usize = 20;
+const AUDIT_WINDOW: Duration = Duration::from_secs(600);
+const TOO_MANY: &str = "too many audits from this address in the last 10 minutes; try again a little later";
+/// The server's caps on calls to the two paid APIs per UTC day. Coingecko's key allows 500,000 a
+/// month; the sampler stops at its own share so audits on request are still answered.
+const COINGECKO_CALLS: u32 = 10_000;
+pub const SAMPLER_CALLS: u32 = 6_000;
+const HELIUS_REQUESTS: u32 = 1_500;
 /// The largest MCP message read, in bytes.
 const MCP_BODY: u64 = 65_536;
 /// Coingecko requests in flight at once while a wallet is audited.
@@ -210,8 +219,23 @@ pub fn swap_line(record: &Value) -> Value {
     line
 }
 
+/// Counts one audit for the client address, or refuses it.
+fn audit_allowed(who: &str) -> bool {
+    static SEEN: LazyLock<Mutex<guard::Limiter>> = LazyLock::new(|| Mutex::new(guard::Limiter::new(AUDITS, AUDIT_WINDOW)));
+    SEEN.lock().unwrap_or_else(|poisoned| poisoned.into_inner()).allow(who, Instant::now())
+}
+
+/// The address a request is counted under.
+fn client(request: &tiny_http::Request) -> String {
+    let forwarded = request.headers().iter().find(|h| h.field.equiv("x-forwarded-for")).map(|h| h.value.as_str());
+    guard::client_of(request.remote_addr().map(|a| a.ip()), forwarded)
+}
+
 /// Runs one MCP tool. An error is the tool's failure in words the calling model can act on.
-fn tool(name: &str, arguments: &Value, ledger: &Path) -> Result<Value, String> {
+fn tool(name: &str, arguments: &Value, ledger: &Path, who: &str) -> Result<Value, String> {
+    if name != "swap_cost_ledger" && !audit_allowed(who) {
+        return Err(TOO_MANY.to_string());
+    }
     match name {
         "audit_swap" => {
             let signature = arguments["signature"].as_str().filter(|s| valid_signature(s)).ok_or("signature must be a Solana transaction signature: 64 to 88 base58 characters")?;
@@ -257,7 +281,8 @@ fn mcp_reply(request: &mut tiny_http::Request, ledger: &Path) -> Reply {
         Ok(v) if v.is_object() => v,
         _ => return json_reply(&json!({"jsonrpc": "2.0", "id": null, "error": {"code": -32700, "message": "the body must be one JSON-RPC message"}}), 400),
     };
-    match mcp::handle(&message, &|name: &str, arguments: &Value| tool(name, arguments, ledger)) {
+    let who = client(request);
+    match mcp::handle(&message, &|name: &str, arguments: &Value| tool(name, arguments, ledger, &who)) {
         Some(response) => json_reply(&response, 200),
         None => reply("", 202, "text/plain"),
     }
@@ -310,6 +335,9 @@ fn respond(request: &tiny_http::Request, ledger: &Path, page: &str, dev: bool, k
             if let Some((_, _, body)) = kept.iter().find(|(w, _, _)| w == wallet) {
                 return json_reply(body, 200);
             }
+            if !audit_allowed(&client(request)) {
+                return json_reply(&json!({"error": TOO_MANY}), 429);
+            }
             match audit_json(wallet) {
                 Ok(body) => {
                     kept.push((wallet.to_string(), Instant::now(), body.clone()));
@@ -328,6 +356,9 @@ fn respond(request: &tiny_http::Request, ledger: &Path, page: &str, dev: bool, k
             if let Some((_, _, body)) = kept.iter().find(|(s, _, _)| s == signature) {
                 return json_reply(body, 200);
             }
+            if !audit_allowed(&client(request)) {
+                return json_reply(&json!({"error": TOO_MANY}), 429);
+            }
             let clients = cg::Client::from_env().and_then(|cg| Ok((cg, rpc::Client::from_env()?))).map_err(|e| (502, e));
             match clients.and_then(|(cg, rpc)| audit_swap(&cg, &rpc, signature)) {
                 Ok(body) => {
@@ -344,6 +375,8 @@ fn respond(request: &tiny_http::Request, ledger: &Path, page: &str, dev: bool, k
 
 /// Serves the page and its two JSON routes on 127.0.0.1 until the process is stopped.
 pub fn run(port: u16, ledger: &Path, dev: bool) -> Result<(), String> {
+    cg::CALLS.set_limit(COINGECKO_CALLS);
+    rpc::CALLS.set_limit(HELIUS_REQUESTS);
     let addr = format!("127.0.0.1:{port}");
     let server = Arc::new(tiny_http::Server::http(&addr).map_err(|e| format!("{addr}: {e}"))?);
     let page: Arc<String> = Arc::new(if dev { INDEX.replacen("</head>", &format!("{DEV_HOOK}</head>"), 1) } else { INDEX.to_string() });
