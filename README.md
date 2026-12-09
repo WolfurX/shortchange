@@ -8,7 +8,7 @@ swap can be checked on request, by a person on the page or by another AI agent o
 
 Live: https://shortchange.pages.dev (agents: `https://shortchange.pages.dev/mcp`)
 
-Demo video (2:47): https://youtu.be/8oGLTSbvMbQ
+Demo video (2:49): https://youtu.be/XM4Y2MnYEyI
 
 Built for the Coingecko Long Tail hackathon, AI Agents track.
 
