@@ -12,11 +12,14 @@ const USAGE: &str = "usage:
                                            audit the swaps of an older ledger file again, after a change to the rules
   shortchange ledger [--ledger data/ledger.jsonl] [--min-wallets 3]
                                            cost per router program and fee account, as one JSON object
-  shortchange serve [--port 8795] [--ledger data/ledger.jsonl] [--dev]
+  shortchange serve [--bind 127.0.0.1] [--port 8795] [--ledger data/ledger.jsonl] [--dev]
                     [--sample-every MINUTES] [--pools 20] [--per-pool 5]
-                                           the site on 127.0.0.1: the ledger page, a wallet's or a swap's audit, and the
-                                           MCP endpoint at /mcp; with --sample-every it also samples the trending pools
-                                           into the ledger on that interval, inside a daily budget of API calls";
+                                           the site: the ledger page, a wallet's or a swap's audit, and the MCP endpoint
+                                           at /mcp; with --sample-every it also samples the trending pools into the
+                                           ledger on that interval, inside a daily budget of API calls. With
+                                           SHORTCHANGE_ORIGIN_KEY set, only a front that sends the key in
+                                           x-shortchange-origin is served, and it names the caller in
+                                           x-shortchange-client";
 const LEDGER: &str = "data/ledger.jsonl";
 
 fn main() -> ExitCode {
@@ -139,12 +142,14 @@ fn run_ledger(args: &[String]) -> Result<(), String> {
 
 fn run_serve(args: &[String]) -> Result<(), String> {
     let (mut port, mut path, mut dev, mut every, mut pools, mut per_pool) = (8795, PathBuf::from(LEDGER), false, None, 20, 5);
+    let mut bind = "127.0.0.1".to_string();
     let mut it = args.iter();
     while let Some(arg) = it.next() {
         match arg.as_str() {
             "--port" => port = it.next().and_then(|v| v.parse::<u16>().ok()).filter(|p| *p > 0).ok_or("--port takes a number from 1 to 65535")?,
             "--ledger" => path = it.next().map(PathBuf::from).ok_or("--ledger takes a path")?,
             "--dev" => dev = true,
+            "--bind" => bind = it.next().filter(|a| a.parse::<std::net::IpAddr>().is_ok()).cloned().ok_or("--bind takes an IP address")?,
             "--sample-every" => every = Some(number(&mut it, "--sample-every", 1)?),
             "--pools" => pools = number(&mut it, "--pools", 1)?,
             "--per-pool" => per_pool = number(&mut it, "--per-pool", 1)?,
@@ -168,5 +173,5 @@ fn run_serve(args: &[String]) -> Result<(), String> {
             }
         });
     }
-    serve::run(port, &path, dev)
+    serve::run(&bind, port, &path, dev)
 }

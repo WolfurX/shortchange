@@ -225,10 +225,20 @@ fn audit_allowed(who: &str) -> bool {
     SEEN.lock().unwrap_or_else(|poisoned| poisoned.into_inner()).allow(who, Instant::now())
 }
 
-/// The address a request is counted under.
+/// The shared key of the front this server sits behind, when `SHORTCHANGE_ORIGIN_KEY` is set.
+fn origin_key() -> Option<&'static str> {
+    static KEY: LazyLock<Option<String>> = LazyLock::new(|| env::var("SHORTCHANGE_ORIGIN_KEY").ok().map(|k| k.trim().to_string()).filter(|k| !k.is_empty()));
+    KEY.as_deref()
+}
+
+fn header<'a>(request: &'a tiny_http::Request, name: &'static str) -> Option<&'a str> {
+    request.headers().iter().find(|h| h.field.equiv(name)).map(|h| h.value.as_str())
+}
+
+/// The address a request is counted under. Only a front that got past the origin key names the caller.
 fn client(request: &tiny_http::Request) -> String {
-    let forwarded = request.headers().iter().find(|h| h.field.equiv("x-forwarded-for")).map(|h| h.value.as_str());
-    guard::client_of(request.remote_addr().map(|a| a.ip()), forwarded)
+    let named = origin_key().and(header(request, "x-shortchange-client"));
+    guard::client_of(named, request.remote_addr().map(|a| a.ip()), header(request, "x-forwarded-for"))
 }
 
 /// Runs one MCP tool. An error is the tool's failure in words the calling model can act on.
@@ -266,9 +276,10 @@ fn mcp_reply(request: &mut tiny_http::Request, ledger: &Path) -> Reply {
         return reply("POST one JSON-RPC message", 405, "text/plain").with_header(tiny_http::Header::from_bytes("allow", "POST").expect("ascii header"));
     }
     // A browser page on another site must not drive this endpoint: an Origin, when sent, has to be the host itself.
-    let header = |name: &'static str| request.headers().iter().find(|h| h.field.equiv(name)).map(|h| h.value.as_str().to_string());
-    if let Some(origin) = header("origin")
-        && Some(origin.split("://").nth(1).unwrap_or("")) != header("host").as_deref()
+    // Behind the keyed front the public host is the one the front names.
+    let host = origin_key().and(header(request, "x-shortchange-host")).or(header(request, "host"));
+    if let Some(origin) = header(request, "origin")
+        && Some(origin.split("://").nth(1).unwrap_or("")) != host
     {
         return reply("origin not allowed", 403, "text/plain");
     }
@@ -374,10 +385,10 @@ fn respond(request: &tiny_http::Request, ledger: &Path, page: &str, dev: bool, k
 }
 
 /// Serves the page and its two JSON routes on 127.0.0.1 until the process is stopped.
-pub fn run(port: u16, ledger: &Path, dev: bool) -> Result<(), String> {
+pub fn run(bind: &str, port: u16, ledger: &Path, dev: bool) -> Result<(), String> {
     cg::CALLS.set_limit(COINGECKO_CALLS);
     rpc::CALLS.set_limit(HELIUS_REQUESTS);
-    let addr = format!("127.0.0.1:{port}");
+    let addr = format!("{bind}:{port}");
     let server = Arc::new(tiny_http::Server::http(&addr).map_err(|e| format!("{addr}: {e}"))?);
     let page: Arc<String> = Arc::new(if dev { INDEX.replacen("</head>", &format!("{DEV_HOOK}</head>"), 1) } else { INDEX.to_string() });
     let kept: Arc<Kept> = Arc::new(Mutex::new(Vec::new()));
@@ -388,7 +399,13 @@ pub fn run(port: u16, ledger: &Path, dev: bool) -> Result<(), String> {
             let (server, page, kept, ledger) = (server.clone(), page.clone(), kept.clone(), ledger.to_path_buf());
             thread::spawn(move || {
                 while let Ok(mut request) = server.recv() {
-                    let response = if request.url().split('?').next() == Some("/mcp") { mcp_reply(&mut request, &ledger) } else { respond(&request, &ledger, &page, dev, &kept) };
+                    let response = if !guard::admitted(origin_key(), header(&request, "x-shortchange-origin")) {
+                        reply("forbidden", 403, "text/plain")
+                    } else if request.url().split('?').next() == Some("/mcp") {
+                        mcp_reply(&mut request, &ledger)
+                    } else {
+                        respond(&request, &ledger, &page, dev, &kept)
+                    };
                     let _ = request.respond(response);
                 }
             })

@@ -1,0 +1,34 @@
+[Unit]
+Description=Shortchange: swap audit site, MCP endpoint and sampler
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=shortchange
+Group=shortchange
+# COINGECKO_API_KEY, HELIUS_API_KEY, SHORTCHANGE_ORIGIN_KEY; root:root 0600.
+EnvironmentFile=/etc/shortchange/env
+WorkingDirectory=/var/lib/shortchange
+ExecStart=/opt/shortchange/shortchange serve --bind 0.0.0.0 --port 8081 --ledger /var/lib/shortchange/ledger.jsonl --sample-every 30
+Restart=on-failure
+RestartSec=10
+StateDirectory=shortchange
+MemoryHigh=160M
+MemoryMax=220M
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+PrivateDevices=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+RestrictAddressFamilies=AF_INET AF_INET6
+RestrictNamespaces=true
+LockPersonality=true
+MemoryDenyWriteExecute=true
+SystemCallArchitectures=native
+CapabilityBoundingSet=
+
+[Install]
+WantedBy=multi-user.target

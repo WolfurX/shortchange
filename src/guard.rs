@@ -81,9 +81,21 @@ impl Limiter {
     }
 }
 
-/// The address a request is counted under: the peer, or, when the peer is a proxy on this machine,
-/// the last address in its `X-Forwarded-For` (the one the proxy itself saw).
-pub fn client_of(peer: Option<IpAddr>, forwarded: Option<&str>) -> String {
+/// Whether a request may be served. With an origin key set, only a front that presents the same
+/// key gets in; the comparison takes the same time wherever the two differ.
+pub fn admitted(key: Option<&str>, presented: Option<&str>) -> bool {
+    let Some(key) = key else { return true };
+    let presented = presented.unwrap_or("");
+    key.len() == presented.len() && key.bytes().zip(presented.bytes()).fold(0, |diff, (a, b)| diff | (a ^ b)) == 0
+}
+
+/// The address a request is counted under: the one a front that holds the origin key named
+/// (`named`, passed only when the key matched), else the peer, or, when the peer is a proxy on this
+/// machine, the last address in its `X-Forwarded-For` (the one the proxy itself saw).
+pub fn client_of(named: Option<&str>, peer: Option<IpAddr>, forwarded: Option<&str>) -> String {
+    if let Some(caller) = named.and_then(|n| n.trim().parse::<IpAddr>().ok()) {
+        return caller.to_string();
+    }
     let Some(peer) = peer else { return "unknown".to_string() };
     if peer.is_loopback()
         && let Some(seen) = forwarded.and_then(|f| f.rsplit(',').next()).and_then(|a| a.trim().parse::<IpAddr>().ok())
