@@ -86,6 +86,17 @@ fn lamports(v: &Value) -> i128 {
     int(v).unwrap_or(0)
 }
 
+/// The programs the transaction's instructions call, in order, each once.
+pub fn programs(tx: &Value) -> Vec<&str> {
+    let mut programs: Vec<&str> = Vec::new();
+    for program in tx["instructions"].as_array().into_iter().flatten().filter_map(|i| i["programId"].as_str()) {
+        if !programs.contains(&program) {
+            programs.push(program);
+        }
+    }
+    programs
+}
+
 /// The accounts that signed, read from an RPC `getTransaction` result in json encoding: the first
 /// `numRequiredSignatures` account keys, the sender first.
 pub fn signers(rpc: &Value) -> Vec<String> {
@@ -217,12 +228,43 @@ pub fn effect(tx: &Value, wallet: &str) -> Option<Effect> {
     // through. Anything the wallet is short of beyond that stayed in the account as rent; a closed
     // account has already paid it back.
     let rent = -sol - wrapped_out;
+    let mut delivered: Vec<TokenPayment> = Vec::new();
     if let Some(account) = own_token_accounts.iter().find(|a| holds_wrapped(a))
         && rent > 0
-        && rent <= MAX_RENT
     {
-        sol += rent;
-        rent_locked.push(Payment { receiver: account.to_string(), lamports: rent as u64 });
+        if rent <= MAX_RENT {
+            sol += rent;
+            rent_locked.push(Payment { receiver: account.to_string(), lamports: rent as u64 });
+        } else if wrapped_out < 0
+            && let Some((receiver, landed)) = accounts
+                .iter()
+                .filter(|a| a["tokenBalanceChanges"].as_array().is_none_or(|c| c.is_empty()))
+                .filter_map(|a| Some((a["account"].as_str()?, lamports(&a["nativeBalanceChange"]))))
+                .find(|(account, landed)| *account != wallet && !own_token_accounts.contains(account) && !sends_tokens(account) && (rent - MAX_RENT..=rent).contains(landed))
+        {
+            // The wallet received wrapped SOL as proceeds and its own SOL did not rise by it: another
+            // account, one that sends nothing here, gained that much. The proceeds were delivered there.
+            sol += landed;
+            delivered.push(TokenPayment { receiver: receiver.to_string(), mint: SOL.to_string(), amount: landed as f64 / 1e9 });
+        }
+    }
+
+    // With SOL as one side of the trade, a small send of wrapped SOL to a sink is a fee paid in SOL:
+    // out of the proceeds when SOL came in, out of the input when it went out.
+    if wrapped_out != 0 {
+        let moved = |to_wallet: bool| -> f64 {
+            let side = if to_wallet { "toUserAccount" } else { "fromUserAccount" };
+            token_transfers.iter().filter(|t| t["mint"].as_str() == Some(SOL) && t[side].as_str() == Some(wallet)).filter_map(|t| t["tokenAmount"].as_f64()).sum::<f64>() * 1e9
+        };
+        let limit = moved(true).max(moved(false)) * MAX_TOKEN_CUT;
+        for t in token_transfers.iter().filter(|t| t["mint"].as_str() == Some(SOL) && t["fromUserAccount"].as_str() == Some(wallet)) {
+            let (Some(receiver), Some(amount)) = (t["toUserAccount"].as_str(), t["tokenAmount"].as_f64()) else { continue };
+            let cut = (amount * 1e9).round() as i128;
+            if receiver != wallet && !sends_tokens(receiver) && cut as f64 <= limit {
+                sol += cut;
+                side_payments.push(Payment { receiver: receiver.to_string(), lamports: cut as u64 });
+            }
+        }
     }
 
     // The parsed transaction lists a payment but not always its refund (an account opened and closed
@@ -242,7 +284,6 @@ pub fn effect(tx: &Value, wallet: &str) -> Option<Effect> {
     // A small cut of the proceeds sent on in the token received (a fee account paid in USDC, say).
     // A larger send of that token to a sink is the wallet paying its proceeds onward: still proceeds.
     let mut token_side_payments: Vec<TokenPayment> = Vec::new();
-    let mut delivered: Vec<TokenPayment> = Vec::new();
     for (mint, raw, decimals) in changes.iter_mut().filter(|c| c.1 > 0) {
         let scale = 10f64.powi(*decimals as i32);
         for t in token_transfers {

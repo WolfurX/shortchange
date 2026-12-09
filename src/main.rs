@@ -4,6 +4,8 @@ use shortchange::{cg, ledger, rpc, sample, serve};
 
 const USAGE: &str = "usage:
   shortchange audit <wallet> [--days 7]    one JSON audit per swap of the wallet, one per line (at most 30 days)
+  shortchange swap <signature> [--claim]   the audit of one transaction as JSON; with --claim, the evidence text of a
+                                           fill far off the market
   shortchange sample [--pools 10] [--per-pool 10] [--ledger data/ledger.jsonl]
                                            audit recent swaps of trending pools and append them to the ledger file
   shortchange reaudit --from OLD.jsonl [--ledger data/ledger.jsonl]
@@ -18,6 +20,7 @@ fn main() -> ExitCode {
     let args: Vec<String> = env::args().skip(1).collect();
     let result = match args.first().map(String::as_str) {
         Some("audit") => run(&args[1..]),
+        Some("swap") => run_swap(&args[1..]),
         Some("sample") => run_sample(&args[1..]),
         Some("reaudit") => run_reaudit(&args[1..]),
         Some("ledger") => run_ledger(&args[1..]),
@@ -60,6 +63,21 @@ fn run(args: &[String]) -> Result<(), String> {
         "{wallet}: {signatures} signatures, {audited} swaps audited, {verdicts} with a verdict, {} without a reference, {skipped} not the wallet's swap",
         audited - verdicts
     );
+    Ok(())
+}
+
+fn run_swap(args: &[String]) -> Result<(), String> {
+    let claim = args.iter().any(|a| a == "--claim");
+    let signature = match args.iter().filter(|a| *a != "--claim").collect::<Vec<_>>()[..] {
+        [signature] if serve::valid_signature(signature) => signature,
+        _ => return Err(USAGE.to_string()),
+    };
+    let record = serve::audit_swap(&cg::Client::from_env()?, &rpc::Client::from_env()?, signature).map_err(|(_, e)| e)?;
+    if claim {
+        print!("{}", record["claim"].as_str().ok_or("this fill is not far off the market on both sides, so there is no claim")?);
+    } else {
+        println!("{record}");
+    }
     Ok(())
 }
 

@@ -68,6 +68,13 @@ fn router(record: &Value) -> Option<&str> {
     record["programs"].as_array()?.iter().filter_map(Value::as_str).find(|p| !INFRASTRUCTURE.contains(p))
 }
 
+/// The record's router as `program` and its hand-checked `name`, each null when there is none.
+pub fn router_of(record: &Value) -> Value {
+    let labels: Value = serde_json::from_str(LABELS).unwrap_or(Value::Null);
+    let program = router(record);
+    json!({"program": program, "name": program.map_or(Value::Null, |p| labels["programs"][p].clone())})
+}
+
 /// Every side payment of a record (SOL and token) as (receiver, usd).
 fn side_payments(record: &Value) -> Vec<(&str, f64)> {
     ["side_payments", "token_side_payments"]
@@ -163,20 +170,23 @@ pub fn sample(records: &[Value]) -> Value {
 /// The off-market records by their floor cost in USD, largest first, at most `limit`: each the whole
 /// record plus `router` (`program`, `name`) and `floor_usd`.
 pub fn worst(records: &[Value], limit: usize) -> Vec<Value> {
-    let labels: Value = serde_json::from_str(LABELS).unwrap_or(Value::Null);
     let mut listed: Vec<(f64, &Value)> = records
         .iter()
         .filter(|r| r["verdict"] == "off_market")
-        .filter_map(|r| Some((r["costs"]["floor_pct"].as_f64()? / 100.0 * r["costs"]["gave_usd"].as_f64()?, r)))
+        .filter_map(|r| {
+            // The floor in USD is the cost on the side with the smaller percentage.
+            let c = &r["costs"];
+            let after_is_floor = c["cost_after_pct"].as_f64()? < c["cost_pct"].as_f64()?;
+            Some((c[if after_is_floor { "cost_after_usd" } else { "cost_usd" }].as_f64()?, r))
+        })
         .collect();
     listed.sort_by(|a, b| b.0.total_cmp(&a.0));
     listed
         .into_iter()
         .take(limit)
         .map(|(floor_usd, record)| {
-            let program = router(record);
             let mut row = record.clone();
-            row["router"] = json!({"program": program, "name": program.map_or(Value::Null, |p| labels["programs"][p].clone())});
+            row["router"] = router_of(record);
             row["floor_usd"] = json!(floor_usd);
             row
         })

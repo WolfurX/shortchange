@@ -56,10 +56,13 @@ fn usdc_for_token_with_fee_only() {
 
 #[test]
 fn sol_for_token_with_tip() {
-    let (effect, _) = check("5qn9rjGa", [15.303757, 0.000906, 0.000257, 0.0, 15.082510, 0.221247, 1.4457]);
+    // 0.00125 of the 0.25 SOL (0.5%) went as wrapped SOL to a fee account: a side payment of 0.076513
+    // USD, and a swap input of 0.24875 SOL.
+    let (effect, _) = check("5qn9rjGa", [15.303757, 0.000906, 0.000257, 0.076513, 15.082510, 0.221247, 1.4457]);
     assert_eq!(effect.tips.len(), 1);
     assert_eq!(effect.tips[0].lamports, 4_200);
-    assert!(effect.side_payments.is_empty());
+    assert_eq!(effect.side_payments, [tx::Payment { receiver: "8Xn4YW9vTrW3MXkLdT2vbxd3ykcpMQK5iy9RuD146H6y".to_string(), lamports: 1_250_000 }]);
+    close(effect.gave[0].amount, 0.24875, "swap input");
 }
 
 #[test]
@@ -330,6 +333,35 @@ fn proceeds_paid_onward_are_still_proceeds() {
     assert_eq!(audit.to_json()["delivered"][0]["amount"], 5.931182);
 }
 
+/// The 2026-12-01 CASH swap: 30,127.624793 CASH sold through Jupiter inside a wallet app for
+/// 244.392565808 SOL, received wrapped. 2.077336809 of it (0.85%) went to a fee account as wrapped
+/// SOL, and the other 242.315228999 SOL landed in another account, as the node's balances show; the
+/// sender's own SOL only fell by the network fee and one account's rent.
+#[test]
+fn sol_proceeds_delivered_to_another_account_with_a_fee_in_wrapped_sol() {
+    let (effect, audit) = check("qiJibTZr", [30308.402220, 0.622170, 0.0, 153.772463, 18090.877946, 12217.524275, 40.3107]);
+    assert_eq!(effect.relayer, None);
+    assert_eq!(effect.fee_lamports, 8_405_000);
+    close(effect.gave[0].amount, 30127.624793, "CASH given");
+    assert_eq!(effect.got.len(), 1);
+    assert_eq!(effect.got[0].mint, SOL);
+    close(effect.got[0].amount, 244.392565808, "gross SOL proceeds");
+    assert_eq!(effect.side_payments, [tx::Payment { receiver: "9yj3zvLS3fDMqi1F8zhkaWfq8TZpZWHe6cz1Sgt7djXf".to_string(), lamports: 2_077_336_809 }]);
+    assert_eq!(effect.delivered.len(), 1);
+    assert_eq!(effect.delivered[0].receiver, "FtVq2huUhU33TNmEbmEQb4kwDEfZeU9tFvBgk7mwWnBx");
+    assert_eq!(effect.delivered[0].mint, SOL);
+    close(effect.delivered[0].amount, 242.315228999, "SOL delivered");
+    assert_eq!(effect.rent_locked.iter().map(|p| p.lamports).collect::<Vec<_>>(), [1_488_440]);
+    assert!(effect.tips.is_empty() && effect.token_side_payments.is_empty());
+    assert_eq!(audit.age_s, Some(60));
+    assert!((audit.reference_move_pct().unwrap() - 4.8009).abs() <= 0.001);
+    assert_eq!(audit.verdict(), "off_market");
+    // The node's own balance changes, recorded beside the parsed form.
+    let node = &load("qiJibTZr")["node_balance_changes"];
+    assert_eq!(node["FtVq2huUhU33TNmEbmEQb4kwDEfZeU9tFvBgk7mwWnBx"], 242_315_228_999_i64);
+    assert_eq!(node["51MEa8HzKmtzratAZFmw7C5pQU1kzckfX6zxHY4QH1VG"], -9_893_440);
+}
+
 /// A wallet that sent its own swap has no relayer.
 #[test]
 fn own_swap_has_no_relayer() {
@@ -340,7 +372,7 @@ fn own_swap_has_no_relayer() {
 
 /// gave (after), got (after), cost_after_usd, cost_after_pct, floor_pct, verdict, SOL after-reference,
 /// token after-reference: worked by hand in PLAN.md.
-const AFTER: [(&str, [f64; 7], &str); 8] = [
+const AFTER: [(&str, [f64; 7], &str); 9] = [
     ("2kyuWhpu", [50.210713, 51.941672, -1.730959, -3.4474, -3.4474, 61.47735020576691, 0.05915394731878091], "in_line"),
     ("5qn9rjGa", [15.343096, 14.805373, 0.537723, 3.5047, 1.4457, 61.36771983642207, 0.00043041814136886], "in_line"),
     ("28ks6t9a", [62.356199, 69.820886, -7.464688, -11.9710, -11.9710, 62.287371196771616, 0.000010496824709655098], "unsteady_market"),
@@ -349,6 +381,7 @@ const AFTER: [(&str, [f64; 7], &str); 8] = [
     ("2M8TSiZ5", [472.220833, 457.835322, 14.385511, 3.0464, 3.0464, 59.037462357828524, 0.0002799532163748617], "off_market"),
     ("5dFWZkra", [35.441865, 35.029942, 0.411923, 1.1622, 1.0388, 59.29692963128877, 0.018877776525755077], "in_line"),
     ("3ouzzq92", [372.080087, 365.292826, 6.787261, 1.8241, 1.8241, 59.4284018373787, 0.0004148775225470723], "in_line"),
+    ("qiJibTZr", [28860.317157, 18040.589363, 10819.727793, 37.4900, 37.4900, 73.8180775, 0.9528249207602504], "off_market"),
 ];
 
 /// How far the token's reference moved from the candle before the swap minute to the one after, in

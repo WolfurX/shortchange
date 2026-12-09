@@ -85,6 +85,9 @@ input[aria-invalid="true"]{border-color:var(--ink);box-shadow:inset 0 0 0 1px va
 .key .k2{background:var(--hatch);box-shadow:inset 0 0 0 1px var(--stamp)}
 .key .k3{background:var(--stamp)}
 .note{color:var(--muted);font-size:.875rem;margin:.75rem 0 0}
+.claim{font:.8125rem/1.5 var(--mono);font-variant-ligatures:none;white-space:pre-wrap;overflow-wrap:anywhere;background:var(--field);border:1px solid var(--line);padding:1rem;margin:.75rem 0 0;max-width:46rem}
+.foot{max-width:62rem;margin:0 auto;padding:0 1rem 2.5rem;color:var(--muted);font-size:.875rem}
+.foot p{margin:0}
 
 .rows{list-style:none;margin:0;padding:0;border-top:1px solid var(--line)}
 .rows>li{border-bottom:1px solid var(--line)}
@@ -162,12 +165,12 @@ summary:active{background:var(--line)}
 </header>
 <main>
   <h1 id="title">How much of your swap never came back</h1>
-  <p id="lede" class="lede">Paste a Solana wallet. Every swap of the last 7 days is weighed against the market price around it.</p>
+  <p id="lede" class="lede">Paste a Solana wallet, or the signature of one swap. Each swap is weighed against the market price around it.</p>
   <form id="check" novalidate>
-    <label for="wallet" id="wallet-label">Solana wallet address</label>
+    <label for="wallet" id="wallet-label">Solana wallet address or transaction signature</label>
     <div class="field">
       <input id="wallet" name="wallet" type="text" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" enterkeyhint="go" translate="no" aria-describedby="wallet-err">
-      <button class="go" type="submit">Check wallet</button>
+      <button class="go" type="submit">Check swaps</button>
     </div>
     <p class="err" id="wallet-err"></p>
   </form>
@@ -177,9 +180,9 @@ summary:active{background:var(--line)}
   <details id="method">
     <summary>How this is measured</summary>
     <p>Amounts come from the transaction itself: the wallet's balance changes on Solana. Everything it gave up counts (the input, the network fee, tips and side payments to third parties, in SOL or in a token), and everything it received. When a relayer sent the transaction, the swap is read from the co-signer whose funds moved, and the relayer's network fee is not that wallet's cost.</p>
-    <p>Both sides are valued in USD at the reference: the close of the Coingecko minute candle before the swap, with SOL priced from the busiest SOL/USDC pool and USDC and USDT at 1.00. The cost is gave less got. With no candle in the 3 minutes before the swap there is no verdict.</p>
+    <p>Both sides are valued in USD at the reference: the close of the CoinGecko minute candle before the swap, with SOL priced from the busiest SOL/USDC pool and USDC and USDT at 1.00. The cost is gave less got. With no candle in the 3 minutes before the swap there is no verdict.</p>
     <p>A fast token can move more than the cost within a minute. So each swap is priced again at the first candle after it, and the floor is the smaller of the two costs. A fill is called far off market only when its floor is 3% or more. When the reference itself moved more than 10% between the two candles, the fill is not judged and stays out of the ledger.</p>
-    <p>The ledger samples recent swaps from Coingecko's trending Solana pools. It groups them by router program (the first program in the transaction that is not a system or token program) and by the accounts that received side payments from 3 or more wallets.</p>
+    <p>The ledger samples recent swaps from CoinGecko's trending Solana pools. It groups them by router program (the first program in the transaction that is not a system or token program) and by the accounts that received side payments from 3 or more wallets.</p>
     <h3>Limits</h3>
     <ul>
       <li>On a token with a single pool, a swap's own lasting price impact shows up as the price after it, so the fill reads as in line.</li>
@@ -192,6 +195,7 @@ summary:active{background:var(--line)}
   </details>
   <noscript><p>This page needs JavaScript to read the ledger.</p></noscript>
 </main>
+<footer class="foot"><p>Data by <a href="https://www.coingecko.com/en/api" rel="noopener">CoinGecko API</a>. Transactions read from Solana.</p></footer>
 <script>
 (() => {
   const SOL = 'So11111111111111111111111111111111111111112';
@@ -201,6 +205,7 @@ summary:active{background:var(--line)}
     Es9vMFrzaCERmJfrF4H2FYD4KCoNkY11McCe8BenwNYB: 'USDT',
   };
   const ADDRESS = /^[1-9A-HJ-NP-Za-km-z]{32,44}$/;
+  const SIGNATURE = /^[1-9A-HJ-NP-Za-km-z]{64,88}$/;
   // Rows shown before "Show all": routers, fee accounts, worst fills.
   const FIRST = { routers: 10, fees: 5, worst: 5 };
   // A wallet check reads at most this many transactions (the server's cap).
@@ -231,6 +236,8 @@ summary:active{background:var(--line)}
   const short = (v) => (cents(v) < 0 ? `${usd(-v)} ahead` : `${usd(v)} short`);
   // A share of what went in that never came back; when more came back than went in, it says so in words.
   const share = (v) => (ok(v) && cents(v) < 0 ? `<span>${pct(-v)}</span><span>ahead</span>` : ok(v) ? `<span>${pct(v)}</span>` : null);
+  // The floor in USD: the cost on the side (before or after) with the smaller percentage.
+  const floorUsd = (c) => (ok(c.cost_after_pct) && c.cost_after_pct < c.cost_pct ? c.cost_after_usd : c.cost_usd);
   const sol = (lamports) => `${exactF.format(lamports / 1e9)}\u00a0SOL`;
 
   const dayTime = new Intl.DateTimeFormat(undefined, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
@@ -317,7 +324,7 @@ summary:active{background:var(--line)}
       h += '<h3>Arithmetic</h3><dl>';
       h += line(`Before: ${usd(c.gave_usd)} less ${usd(c.got_usd)}`, `${usd(c.cost_usd)}, ${pct(c.cost_pct)}`);
       if (ok(c.cost_after_usd)) h += line(`After: ${usd(c.gave_after_usd)} less ${usd(c.got_after_usd)}`, `${usd(c.cost_after_usd)}, ${pct(c.cost_after_pct)}`);
-      if (ok(c.floor_pct)) h += line('Floor, the smaller of the two', `${usd((c.floor_pct / 100) * c.gave_usd)}, ${pct(c.floor_pct)}`, true);
+      if (ok(c.floor_pct)) h += line('Floor, the smaller of the two', `${usd(floorUsd(c))}, ${pct(c.floor_pct)}`, true);
       h += '</dl><h3>The cost before, by part</h3><dl>';
       h += line('Network fee', usd(c.network_fee_usd));
       h += line('Tips', usd(c.tips_usd));
@@ -337,6 +344,7 @@ summary:active{background:var(--line)}
     if (at(a.timestamp, fullTime)) h += `<p>${at(a.timestamp, fullTime)}</p>`;
     if (a.router && a.router.program) h += `<p>Router program <span translate="no">${esc(a.router.program)}</span></p>`;
     if (a.signature) h += `<p translate="no">${esc(a.signature)}</p><p><a href="https://solscan.io/tx/${encodeURIComponent(a.signature)}" rel="noopener">View transaction on Solscan</a></p>`;
+    if (a.signature && a.verdict === 'off_market' && a.claim === undefined) h += `<p><a href="/s/${encodeURIComponent(a.signature)}">Evidence text for this swap</a></p>`;
     return `<div class="ev">${h}</div>`;
   }
 
@@ -353,7 +361,7 @@ summary:active{background:var(--line)}
       const open = ok(c.gave_usd) && c.gave_usd > 0 ? ((c.network_fee_usd + c.tips_usd + c.side_payments_usd) / c.gave_usd) * 100 : 0;
       fig = `<span>${short(c.cost_usd)}</span><span>${pct(Math.abs(c.cost_pct))}</span>`;
       strip = bar(c.cost_pct, open);
-      if (a.verdict === 'off_market' && ok(c.floor_pct)) flag = `<span class="flag">Far off market: at least ${usd((c.floor_pct / 100) * c.gave_usd)} short at the price before and after</span>`;
+      if (a.verdict === 'off_market' && ok(c.floor_pct)) flag = `<span class="flag">Far off market: at least ${usd(floorUsd(c))} short at the price before and after</span>`;
     }
     return `<li><details><summary><span class="swap">
       <span class="when">${when ? `<time datetime="${new Date(a.timestamp * 1000).toISOString()}">${when}</time>` : 'Time not recorded'}</span>
@@ -463,17 +471,17 @@ summary:active{background:var(--line)}
     $('wallet-err').textContent = message;
   }
 
-  const NOT_AN_ADDRESS = 'A wallet address is 32 to 44 letters and digits, without 0, O, I or l. Check for a missing or extra character.';
+  const NOT_AN_ADDRESS = 'A wallet address is 32 to 44 letters and digits, a transaction signature about 88, both without 0, O, I or l. Check for a missing or extra character.';
 
   $('check').addEventListener('submit', (event) => {
     event.preventDefault();
     const value = $('wallet').value.trim();
-    if (!ADDRESS.test(value)) {
-      invalid(value ? NOT_AN_ADDRESS : 'Paste a wallet address first.');
+    if (!ADDRESS.test(value) && !SIGNATURE.test(value)) {
+      invalid(value ? NOT_AN_ADDRESS : 'Paste a wallet address or a transaction signature first.');
       $('wallet').focus();
       return;
     }
-    location.href = `/w/${value}`;
+    location.href = `/${ADDRESS.test(value) ? 'w' : 's'}/${value}`;
   });
 
   document.addEventListener('click', (event) => {
@@ -501,12 +509,12 @@ summary:active{background:var(--line)}
   async function walletView(raw) {
     const form = $('check'), status = $('status');
     $('lede').hidden = true;
-    $('wallet-label').textContent = 'Check another Solana wallet address';
+    $('wallet-label').textContent = 'Check another wallet address or transaction signature';
     if (!ADDRESS.test(raw)) {
       $('title').textContent = 'That is not a Solana wallet address';
       document.title = 'Not a wallet address, Shortchange';
       $('wallet').value = raw;
-      $('wallet-label').textContent = 'Solana wallet address';
+      $('wallet-label').textContent = 'Solana wallet address or transaction signature';
       invalid(NOT_AN_ADDRESS);
       $('view').hidden = true;
       return;
@@ -542,9 +550,78 @@ summary:active{background:var(--line)}
     form.hidden = false;
   }
 
+  // One transaction: its audit opened, and for a fill far off the market the evidence as text to send.
+  async function swapView(raw) {
+    const form = $('check'), status = $('status');
+    $('lede').hidden = true;
+    $('wallet-label').textContent = 'Check another wallet address or transaction signature';
+    if (!SIGNATURE.test(raw)) {
+      $('title').textContent = 'That is not a transaction signature';
+      document.title = 'Not a signature, Shortchange';
+      $('wallet').value = raw;
+      invalid(NOT_AN_ADDRESS);
+      $('view').hidden = true;
+      return;
+    }
+    $('title').textContent = raw;
+    $('title').className = 'wallet';
+    $('title').translate = false;
+    document.title = `Swap ${clip(raw)}, Shortchange`;
+    form.hidden = true;
+
+    let shown = 0;
+    const timer = setTimeout(() => {
+      shown = performance.now();
+      status.textContent = 'Reading this transaction and the market around it.';
+      $('load').hidden = false;
+    }, 300);
+    const { status: code, body } = await get(`/api/swap?signature=${encodeURIComponent(raw)}`);
+    clearTimeout(timer);
+    if (shown) await pause(Math.max(0, 200 - (performance.now() - shown)));
+    $('load').hidden = true;
+
+    if (code === 200 && body) {
+      const c = body.costs && typeof body.costs === 'object' ? body.costs : null;
+      if (body.verdict === 'off_market' && c) status.textContent = `This swap put in ${usd(c.gave_usd)} and came out ${short(c.cost_usd)}, ${pct(Math.abs(c.cost_pct))} of it. Far off the market: at least ${pct(c.floor_pct)} under it both a minute before and a minute after.`;
+      else if (body.verdict === 'in_line' && c) status.textContent = `This swap put in ${usd(c.gave_usd)} and came out ${short(c.cost_usd)}, ${pct(Math.abs(c.cost_pct))} of it. In line with the market.`;
+      else status.textContent = 'This swap could not be judged against the market. The reasons are in its evidence below.';
+      const text = typeof body.claim === 'string' ? body.claim : null;
+      $('view').innerHTML = `<ol class="rows" id="swaps">${swap(body).replace('<details>', '<details open>')}</ol>${text ? `
+        <section aria-labelledby="h-claim">
+          <h2 id="h-claim">Evidence to send</h2>
+          <p class="note">Plain text for the app that routed this swap. Every figure in it can be recomputed from the transaction and the candles.</p>
+          <pre class="claim" id="claim" tabindex="0" translate="no">${esc(text)}</pre>
+          <button type="button" class="quiet" id="copy">Copy evidence</button>
+        </section>` : ''}`;
+      if (text) $('copy').addEventListener('click', async () => {
+        try {
+          await navigator.clipboard.writeText(text);
+          $('copy').textContent = 'Copied';
+        } catch {
+          const range = document.createRange();
+          range.selectNodeContents($('claim'));
+          getSelection().removeAllRanges();
+          getSelection().addRange(range);
+          $('copy').textContent = 'Selected. Copy it with your keyboard or menu';
+        }
+      });
+    } else {
+      const said = body && typeof body.error === 'string' && (code === 404 || code === 400) ? body.error : null;
+      status.textContent = said ? `${said.charAt(0).toUpperCase()}${said.slice(1)}.` : 'The check did not finish: a price or transaction source did not answer. Try again in a minute.';
+      if (!said) {
+        $('view').innerHTML = '<button type="button" class="quiet" id="again">Try again</button>';
+        $('again').addEventListener('click', () => location.reload());
+      }
+    }
+    status.className = 'status sum';
+    $('view').after(form);
+    form.hidden = false;
+  }
+
   let path = location.pathname;
   try { path = decodeURIComponent(path); } catch { /* a malformed escape stays as typed and fails the address check */ }
   if (path.startsWith('/w/')) walletView(path.slice(3).replace(/\/$/, ''));
+  else if (path.startsWith('/s/')) swapView(path.slice(3).replace(/\/$/, ''));
   else ledgerView();
 })();
 </script>

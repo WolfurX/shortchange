@@ -78,11 +78,13 @@ fn fee_accounts_need_enough_wallets() {
     let out = ledger::aggregate(&records(), 1);
     let accounts = out["fee_accounts"].as_array().unwrap();
     let account = accounts.iter().find(|a| a["receiver"] == FEE_ACCOUNT).expect("the fee account");
-    assert_eq!(account["swaps"], 2);
+    // 0.535733 USDC of 108.908019 (0.4919%), 0.061478 of 12.298797 (0.4999%) and, as wrapped SOL,
+    // 0.076513 of 15.303757 (0.5000%).
+    assert_eq!(account["swaps"], 3);
     assert_eq!(account["wallets"], 1);
     assert!(account["name"].is_null());
-    close(&account["total_usd"], 0.597211, 0.0001, "fee account total");
-    close(&account["median_share_pct"], 0.4959, 0.001, "fee account median share");
+    close(&account["total_usd"], 0.673724, 0.0001, "fee account total");
+    close(&account["median_share_pct"], 0.4999, 0.001, "fee account median share");
 
     // 10,000 lamports on a 12.30 USD swap is 0.005% of it: dust, not a cut.
     assert!(!accounts.iter().any(|a| a["receiver"] == "Dmc9WJfdn945wXLfxGSPEseLgybS3sKxVpQi95TgjLPS"));

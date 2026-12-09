@@ -175,16 +175,10 @@ fn audit_picks(cg: &cg::Client, rpc: &rpc::Client, picks: &[Pick], ledger: &Path
         let start = audit::minute_start(effect.timestamp);
         let sol = fetch(SOL, start);
         let audit = audit::audit(effect, |mint| fetch(mint, start), &sol);
-        let mut programs: Vec<&str> = Vec::new();
-        for program in transaction["instructions"].as_array().into_iter().flatten().filter_map(|i| i["programId"].as_str()) {
-            if !programs.contains(&program) {
-                programs.push(program);
-            }
-        }
         let mut line = audit.to_json();
         line["pool"] = pick.pool.clone().into();
         line["source"] = transaction["source"].clone();
-        line["programs"] = programs.into();
+        line["programs"] = tx::programs(transaction).into();
         line["sampled_at"] = pick.sampled_at.into();
         writeln!(file, "{line}").map_err(|e| format!("{}: {e}", ledger.display()))?;
         audited += 1;

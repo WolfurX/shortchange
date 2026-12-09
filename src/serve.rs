@@ -17,7 +17,7 @@ use serde_json::{Value, json};
 
 use crate::{
     audit::{self, Audit, Candle},
-    cg, ledger, rpc,
+    cg, claim, ledger, rpc,
     tx::{self, SOL},
 };
 
@@ -57,6 +57,11 @@ const KEPT_FOR: Duration = Duration::from_secs(600);
 /// Whether `s` can be a Solana address: 32 to 44 base58 characters (no `0`, `O`, `I` or `l`).
 pub fn valid_address(s: &str) -> bool {
     (32..=44).contains(&s.len()) && s.bytes().all(|b| b.is_ascii_alphanumeric() && !b"0OIl".contains(&b))
+}
+
+/// A transaction signature: 64 to 88 base58 characters.
+pub fn valid_signature(s: &str) -> bool {
+    (64..=88).contains(&s.len()) && s.bytes().all(|b| b.is_ascii_alphanumeric() && !b"0OIl".contains(&b))
 }
 
 /// The wallet's swaps in `history` (parsed transactions, any order) that another account sent, at or
@@ -128,6 +133,36 @@ pub fn audit_wallet(cg: &cg::Client, rpc: &rpc::Client, wallet: &str, days: i64,
     Ok((signatures.len(), skipped))
 }
 
+/// Audits one transaction as the swap of whoever owns the funds in it: the sender, or the co-signer
+/// a relayer sent it for. The audit's JSON plus `programs`, `source`, `router` and, for a fill far off
+/// the market, `claim` (the evidence as text). The error carries the HTTP status that fits it.
+pub fn audit_swap(cg: &cg::Client, rpc: &rpc::Client, signature: &str) -> Result<Value, (u16, String)> {
+    let parsed = rpc.parsed(&[signature.to_string()]).map_err(|e| (502, e))?;
+    let transaction = parsed.first().ok_or((404, "no transaction with this signature was found".to_string()))?;
+    if !transaction["transactionError"].is_null() {
+        return Err((404, "the transaction failed on the chain, so nothing was swapped".to_string()));
+    }
+    let effect = match tx::effect(transaction, transaction["feePayer"].as_str().unwrap_or("")) {
+        Some(effect) => effect,
+        None => {
+            let signers = rpc.signers(&[signature.to_string()]).map_err(|e| (502, e))?;
+            signers.get(signature).and_then(|s| tx::relayed(transaction, s)).ok_or((404, "no swap was found in this transaction".to_string()))?
+        }
+    };
+    let start = audit::minute_start(effect.timestamp);
+    let candles = |mint: &str| cg.token_candles(mint, start).unwrap_or_else(|e| {
+        eprintln!("{e}");
+        Vec::new()
+    });
+    let sol = candles(SOL);
+    let mut record = audit::audit(&effect, candles, &sol).to_json();
+    record["programs"] = tx::programs(transaction).into();
+    record["source"] = transaction["source"].clone();
+    record["router"] = ledger::router_of(&record);
+    record["claim"] = claim::text(&record).into();
+    Ok(record)
+}
+
 /// `/api/ledger`: the aggregate, what the file holds and the worst fills.
 fn ledger_json(path: &Path) -> Result<Value, String> {
     let records = ledger::read(path)?;
@@ -159,7 +194,7 @@ fn scrubbed(mut message: String) -> String {
 }
 
 type Reply = tiny_http::Response<std::io::Cursor<Vec<u8>>>;
-/// Wallets audited lately, with when and the answer.
+/// Wallets and single swaps audited lately, with when and the answer.
 type Kept = Mutex<Vec<(String, Instant, Value)>>;
 
 fn reply(body: impl Into<Vec<u8>>, status: u16, content_type: &str) -> Reply {
@@ -178,7 +213,7 @@ fn respond(request: &tiny_http::Request, ledger: &Path, page: &str, dev: bool, k
     let (path, query) = request.url().split_once('?').unwrap_or((request.url(), ""));
     match path {
         "/" => reply(page, 200, "text/html; charset=utf-8"),
-        p if p.starts_with("/w/") => reply(page, 200, "text/html; charset=utf-8"),
+        p if p.starts_with("/w/") || p.starts_with("/s/") => reply(page, 200, "text/html; charset=utf-8"),
         "/api/ledger" => match ledger_json(ledger) {
             Ok(body) => json_reply(&body, 200),
             Err(e) => json_reply(&json!({"error": e}), 500),
@@ -201,6 +236,25 @@ fn respond(request: &tiny_http::Request, ledger: &Path, page: &str, dev: bool, k
                     json_reply(&body, 200)
                 }
                 Err(e) => json_reply(&json!({"error": scrubbed(e)}), 502),
+            }
+        }
+        "/api/swap" => {
+            let signature = query.split('&').find_map(|pair| pair.strip_prefix("signature=")).unwrap_or("");
+            if !valid_signature(signature) {
+                return json_reply(&json!({"error": "signature must be a Solana transaction signature: 64 to 88 base58 characters"}), 400);
+            }
+            let mut kept = kept.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
+            kept.retain(|(_, at, _)| at.elapsed() < KEPT_FOR);
+            if let Some((_, _, body)) = kept.iter().find(|(s, _, _)| s == signature) {
+                return json_reply(body, 200);
+            }
+            let clients = cg::Client::from_env().and_then(|cg| Ok((cg, rpc::Client::from_env()?))).map_err(|e| (502, e));
+            match clients.and_then(|(cg, rpc)| audit_swap(&cg, &rpc, signature)) {
+                Ok(body) => {
+                    kept.push((signature.to_string(), Instant::now(), body.clone()));
+                    json_reply(&body, 200)
+                }
+                Err((status, e)) => json_reply(&json!({"error": scrubbed(e)}), status),
             }
         }
         "/worst.json" if dev => reply(WORST, 200, "application/json"),

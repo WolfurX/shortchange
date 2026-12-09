@@ -4,7 +4,7 @@
 use std::fs;
 
 use serde_json::{Value, json};
-use shortchange::{audit, ledger, serve, tx};
+use shortchange::{audit, claim, ledger, serve, tx};
 
 const FIXTURES: [&str; 6] = ["2kyuWhpu", "5qn9rjGa", "28ks6t9a", "xxqZjQeN", "ffSXtqqE", "2M8TSiZ5"];
 const FLASH: &str = "FLASHX8DrLbgeR8FcfNV1F5krxYcYMUdBkrP1EPBtxB9";
@@ -41,9 +41,9 @@ fn worst_list_holds_the_one_off_market_fill() {
     assert_eq!(worst.len(), 1);
     let fill = &worst[0];
     assert!(fill["signature"].as_str().unwrap().starts_with("2M8TSiZ5"));
-    // 3.0464% of 480.436387.
+    // The floor is the after side here: its cost in USD, 14.385511 (PLAN.md), not 3.0464% of the before total.
     let floor_usd = fill["floor_usd"].as_f64().unwrap();
-    assert!((floor_usd - 14.6360).abs() <= 0.001, "floor_usd: {floor_usd}");
+    assert!((floor_usd - 14.385511).abs() <= 0.001, "floor_usd: {floor_usd}");
     assert_eq!(fill["router"]["program"], FLASH);
     assert!(fill["router"]["name"].is_null());
     // The whole record rides along.
@@ -97,6 +97,52 @@ fn relayed_swaps_come_from_the_wallets_history() {
     // A swap the wallet sent itself is Coingecko's to list, not the history's.
     let own = load("2kyuWhpu");
     assert!(serve::relayed_swaps(&history, own["wallet"].as_str().unwrap(), 0, &[]).is_empty());
+}
+
+/// The evidence text for the 2026-12-01 CASH swap. Every figure in it was worked outside the code
+/// (PLAN.md); the times are the candles' starts, 60 seconds before and after the swap minute 12:59 UTC.
+#[test]
+fn claim_text_for_a_fill_far_off_the_market() {
+    let expected = "\
+Swap qiJibTZrP7RMcYN3ps4ba4ArZ252H1ENnr92ou9MseKZtciobrPJNsgaPf3UFNjGDmWuCFznZzymmxeDfoEjMeo
+2026-12-01 12:59:30 UTC. Wallet 51MEa8HzKmtzratAZFmw7C5pQU1kzckfX6zxHY4QH1VG. Router: Jupiter v6.
+
+Went in
+- 30,127.624793 of token CASHx9KJUStyftLFWGvEVf59SGeG9sh5FfcnZMVPCASH, worth $30,154.01
+- Network fee, $0.62
+- Side payment, 2.077336809 SOL to 9yj3zvLS3fDMqi1F8zhkaWfq8TZpZWHe6cz1Sgt7djXf, $153.77
+Total $30,308.40
+
+Came back
+- 244.392565808 SOL, worth $18,090.88
+- 242.315228999 SOL of it went on to FtVq2huUhU33TNmEbmEQb4kwDEfZeU9tFvBgk7mwWnBx in the same transaction.
+Total $18,090.88
+
+Short by $12,217.52, 40.31% of what went in, at the market price in the minute before the swap.
+Short by $10,819.73, 37.49%, at the market price in the minute after it.
+On both sides of the swap it came back at least 37.49% under the market.
+
+Reference prices: closes of CoinGecko onchain minute candles.
+- CASHx9KJUStyftLFWGvEVf59SGeG9sh5FfcnZMVPCASH: $1.00087570 at 12:58 UTC, $0.95282492 at 13:00 UTC
+- SOL: $74.02384719 at 12:58 UTC, $73.81807750 at 13:00 UTC
+USDC and USDT are taken at $1.00.
+
+Transaction: https://solscan.io/tx/qiJibTZrP7RMcYN3ps4ba4ArZ252H1ENnr92ou9MseKZtciobrPJNsgaPf3UFNjGDmWuCFznZzymmxeDfoEjMeo
+Data by CoinGecko API.
+";
+    assert_eq!(claim::text(&record("qiJibTZr")).as_deref(), Some(expected));
+    // A fill in line with the market has no claim.
+    assert_eq!(claim::text(&record("2kyuWhpu")), None);
+}
+
+#[test]
+fn signature_check() {
+    assert!(serve::valid_signature("qiJibTZrP7RMcYN3ps4ba4ArZ252H1ENnr92ou9MseKZtciobrPJNsgaPf3UFNjGDmWuCFznZzymmxeDfoEjMeo"));
+    assert!(serve::valid_signature(load("2kyuWhpu")["signature"].as_str().unwrap()));
+    assert!(!serve::valid_signature("51MEa8HzKmtzratAZFmw7C5pQU1kzckfX6zxHY4QH1VG"), "an address is too short");
+    assert!(!serve::valid_signature(&"2".repeat(89)));
+    assert!(!serve::valid_signature(&format!("{}0", "2".repeat(87))));
+    assert!(!serve::valid_signature(""));
 }
 
 #[test]
