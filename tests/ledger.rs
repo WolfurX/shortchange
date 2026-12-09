@@ -140,3 +140,19 @@ fn an_assertion_program_is_not_a_router() {
         "programs": ["L2TExMFKdjpN9kozasaurPirfHy9P8sbXoAN1qA3S95", "JUP6LkbZbjS1jKKwapdHNy74zcZ3tLUZoi5QNyVTaV4"]});
     assert_eq!(ledger::router_of(&record)["name"], "Jupiter v6");
 }
+
+/// The sampler appends while the site reads. A last line cut short by an append in progress (no
+/// newline yet) is left out; a broken line anywhere else is an error.
+#[test]
+fn a_line_still_being_written_is_left_out() {
+    let dir = std::path::Path::new(env!("CARGO_TARGET_TMPDIR"));
+    let path = dir.join("partial.jsonl");
+    std::fs::write(&path, "{\"a\":1}\n{\"a\":2}\n{\"a\":").unwrap();
+    assert_eq!(ledger::read(&path).unwrap(), vec![json!({"a": 1}), json!({"a": 2})]);
+
+    std::fs::write(&path, "{\"a\":1}\n{\"a\":\n{\"a\":3}\n").unwrap();
+    assert!(ledger::read(&path).unwrap_err().contains("line 2"));
+
+    std::fs::write(&path, "{\"a\":1}\n{\"a\":\n").unwrap();
+    assert!(ledger::read(&path).is_err());
+}

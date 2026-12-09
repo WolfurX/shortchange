@@ -12,8 +12,10 @@ const USAGE: &str = "usage:
                                            audit the swaps of an older ledger file again, after a change to the rules
   shortchange ledger [--ledger data/ledger.jsonl] [--min-wallets 3]
                                            cost per router program and fee account, as one JSON object
-  shortchange serve [--port 8795] [--ledger data/ledger.jsonl] [--dev]
-                                           the site on 127.0.0.1: the ledger page and a wallet's audit";
+  shortchange serve [--port 8795] [--ledger data/ledger.jsonl] [--sample-every MINUTES] [--dev]
+                                           the site on 127.0.0.1: the ledger page, a wallet's or a swap's audit, and the
+                                           MCP endpoint at /mcp; with --sample-every it also samples 20 pools by 20
+                                           swaps into the ledger on that interval";
 const LEDGER: &str = "data/ledger.jsonl";
 
 fn main() -> ExitCode {
@@ -135,15 +137,29 @@ fn run_ledger(args: &[String]) -> Result<(), String> {
 }
 
 fn run_serve(args: &[String]) -> Result<(), String> {
-    let (mut port, mut path, mut dev) = (8795, PathBuf::from(LEDGER), false);
+    let (mut port, mut path, mut dev, mut every) = (8795, PathBuf::from(LEDGER), false, None);
     let mut it = args.iter();
     while let Some(arg) = it.next() {
         match arg.as_str() {
             "--port" => port = it.next().and_then(|v| v.parse::<u16>().ok()).filter(|p| *p > 0).ok_or("--port takes a number from 1 to 65535")?,
             "--ledger" => path = it.next().map(PathBuf::from).ok_or("--ledger takes a path")?,
             "--dev" => dev = true,
+            "--sample-every" => every = Some(number(&mut it, "--sample-every", 1)?),
             _ => return Err(USAGE.to_string()),
         }
+    }
+    // The agent's own loop: sample the trending pools into the ledger, with nobody starting it.
+    if let Some(minutes) = every {
+        let (cg, rpc, ledger) = (cg::Client::from_env()?, rpc::Client::from_env()?, path.clone());
+        std::thread::spawn(move || {
+            loop {
+                match sample::run(&cg, &rpc, 20, 20, &ledger) {
+                    Ok(line) => eprintln!("sampled: {line}"),
+                    Err(e) => eprintln!("sampling failed: {e}"),
+                }
+                std::thread::sleep(std::time::Duration::from_secs(minutes as u64 * 60));
+            }
+        });
     }
     serve::run(port, &path, dev)
 }
