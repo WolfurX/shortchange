@@ -4,9 +4,8 @@ An agent that audits Solana swaps after the fact: what the wallet gave up, what 
 with the market a minute earlier. It keeps a public ledger of what swaps really cost per router and fee account,
 and audits any wallet on request, with the evidence laid out for a refund claim when a fill is far off market.
 
-Rizki's decisions (2026-12-08): this idea for the agents slot once struk moves to Seeker; built around
-"App ledger plus wallet audit"; name Shortchange. Background, premise tests and the field count:
-`~/wiki/pages/projects/shortchange.md` and `coingecko-long-tail.md`.
+Decisions (2026-12-08): this idea for the agents slot once struk moves to Seeker; built around
+"App ledger plus wallet audit"; name Shortchange.
 
 ## What the data can and cannot do (measured 2026-12-08)
 - Coingecko's wallet trade rows miss route legs through pools it does not index (fixture `2kyuWhpu`: the wallet
@@ -75,7 +74,7 @@ For wallet W and one transaction:
 4. Refund evidence file for a far-off fill (the transaction, the candles, the arithmetic). Check: the 2026-12-01
    CASH swap, once its transaction is found through the RPC.
 5. Solana use beyond reading: fingerprint of each day's ledger written to Solana as a memo. Deploy, README with the
-   required sections, video. Deploys, the public repo and the Earn edit wait on Rizki's word.
+   required sections, video. Deploys, the public repo and the Earn edit wait on the owner's word.
 
 ## Slice 2: the after-reference, the sampler and the ledger
 
@@ -177,12 +176,12 @@ A fixture with its after rows removed gives `one_sided`.
   `floor_usd` 14.6360 (tolerance 0.001; 3.0464% of 480.436387), and the address check accepts the fixture
   wallets and rejects `abc`, a 45-character string and one holding `0`, `O`, `I` or `l`.
 
-The page (design read; the build follows `~/wiki/skills/ui-craft/SKILL.md`, steps 2 to 6):
+The page (design read):
 - Kind and audience: a public ledger with a lookup, for people who swap on Solana from wallet apps and trading
   bots; judges second. Light theme, mobile first.
 - Character: blunt, exact, a little dry. World: the weights and measures office, the inspector who checks that a
   kilo is a kilo (cool paper neutrals, ink, one accent the colour of an inspector's stamp). Not a receipt, till
-  roll or torn paper: two of Rizki's other projects own that object.
+  roll or torn paper: two of our other projects own that object.
 - Signature object, the one place colour goes: the short bar. A full-width bar is what the wallet gave; the part
   that never came back is cut from its end and hatched in the accent, split into what was taken openly (side
   payments, tips, network fee) and the shortfall. Every router row, the totals, and each audited swap use it.
@@ -331,8 +330,8 @@ swaps, median 0.92%, cost 1.29%, 13 off market. Relayers: `AgmLJBMD...` 93 swaps
 - Attribution: "Data by Coingecko API" linked to coingecko.com/en/api/, the name spelled as the brand guide spells it.
 
 ## Slice 6: the ledger's fingerprint on Solana (2026-12-09)
-Rizki's answers (2026-12-09): deploy on struk's box behind a new Pages project; memos signed by struk's anchor
-wallet `6iEXfU...`; repo private now, public with the submission; Earn edit after he sees the draft.
+Decided (2026-12-09): deploy on struk's box behind a new Pages project; memos signed by struk's anchor
+wallet `6iEXfU...`; repo private now, public with the submission; Earn edit after the draft is approved.
 - `src/anchor.rs` (lifted from struk's): once a UTC day, before the day's first sampling round, the SHA-256 of the
   ledger file up to its last whole line goes out as a memo `shortchange:v1:<day>:<lines>:<bytes>:<sha256>`, recorded
   in `anchors.jsonl` beside the ledger. The file is append-only, so `fingerprint --bytes N` checks any earlier memo.
