@@ -3,23 +3,33 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="theme-color" content="#f1f3f4">
+<meta name="theme-color" content="#eef1e8">
 <title>Shortchange: what Solana swaps really cost</title>
 <meta name="description" content="A public ledger of what Solana swaps cost against the market around them, and a check for any wallet.">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%23f1f3f4'/%3E%3Crect x='3' y='11' width='17' height='10' fill='%2314181d'/%3E%3Crect x='22' y='11' width='7' height='10' fill='%235a31a6'/%3E%3C/svg%3E">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%23eef1e8'/%3E%3Crect x='3' y='11' width='17' height='10' fill='%23131a16'/%3E%3Crect x='22' y='11' width='7' height='10' fill='%235a31a6'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Besley:wght@500&family=IBM+Plex+Mono:wght@400;600&display=swap">
 <style>
+/* Stand-ins while the two web fonts load, scaled to their average letter width and given the display face's
+   ascent and descent (both from the font files), so lines break and sit in the same places. */
+@font-face{font-family:"Besley Georgia";src:local("Georgia");size-adjust:112.9%;ascent-override:110.7%;descent-override:37.6%;line-gap-override:0%}
+@font-face{font-family:"Besley Noto";src:local("Noto Serif");size-adjust:104.7%;ascent-override:119.4%;descent-override:40.6%;line-gap-override:0%}
+@font-face{font-family:"Besley Times";src:local("Times New Roman"),local("Liberation Serif");size-adjust:123.9%;ascent-override:100.9%;descent-override:34.3%;line-gap-override:0%}
+@font-face{font-family:"Plex Consolas";src:local("Consolas");size-adjust:109.1%}
 :root{
-  --paper:#f1f3f4;
-  --field:#fff;
-  --ink:#14181d;
-  --press:#39414b;
-  --muted:#4d5661;
-  --line:#cdd3d8;
-  --rule:#727c87;
+  --paper:#eef1e8;
+  --field:#fcfdfa;
+  --ink:#131a16;
+  --press:#3a443d;
+  --muted:#4a554c;
+  --line:#c9d1c4;
+  --rule:#6b766c;
   --stamp:#5a31a6;
   --hatch:repeating-linear-gradient(135deg,var(--stamp) 0 1.5px,transparent 1.5px 4.5px);
+  --display:"Besley","Besley Georgia","Besley Noto","Besley Times",serif;
   --sans:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
-  --mono:ui-monospace,"SF Mono","Cascadia Mono","Roboto Mono",Menlo,Consolas,monospace;
+  --mono:"IBM Plex Mono",ui-monospace,"SF Mono",Menlo,"Roboto Mono","Plex Consolas",monospace;
 }
 *{box-sizing:border-box}
 html{-webkit-text-size-adjust:100%;text-size-adjust:100%;-webkit-tap-highlight-color:transparent;scrollbar-gutter:stable}
@@ -29,25 +39,48 @@ a{color:inherit;text-underline-offset:.15em}
 a,button,summary{touch-action:manipulation}
 :focus-visible{outline:2px solid var(--ink);outline-offset:2px}
 [hidden]{display:none !important}
-.top,main{max-width:62rem;margin:0 auto;padding:0 1rem}
-.top{padding-top:.75rem}
+.top,main,.foot{max-width:80rem;margin:0 auto;padding:0 clamp(1rem,4vw,3rem)}
+.top{padding-top:.5rem}
+.top>div{border-bottom:1px solid var(--ink);padding-bottom:.25rem}
 main{padding-bottom:4rem}
-.brand{display:inline-flex;align-items:center;gap:.625rem;min-height:2.75rem;font:600 1rem/1 var(--mono);text-decoration:none}
-.brand .bar{width:1.75rem;height:.5rem}
+.brand{display:inline-flex;align-items:center;gap:.625rem;min-height:2.75rem;font:500 1.125rem/1 var(--display);text-decoration:none}
+.brand .bar{width:2rem;height:.625rem}
 .brand:active{color:var(--press)}
 
-h1{font:600 clamp(1.875rem,1.3rem + 2.6vw,3rem)/1.1 var(--sans);letter-spacing:-.01em;margin:1.75rem 0 .75rem;max-width:18ch;text-wrap:balance}
-h1.wallet{font:600 1.125rem/1.4 var(--mono);letter-spacing:0;max-width:none;overflow-wrap:anywhere;text-wrap:wrap}
-h2{font:600 1rem/1.3 var(--sans);margin:0 0 .25rem}
-h3{font:600 .875rem/1.4 var(--sans);margin:1rem 0 .25rem}
+h1{font:500 clamp(1.375rem,6.9vw,2.75rem)/1.08 var(--display);margin:0;text-wrap:balance}
+h1.wallet{font:600 clamp(.9375rem,.85rem + .4vw,1.125rem)/1.45 var(--mono);font-variant-ligatures:none;overflow-wrap:anywhere;text-wrap:wrap}
+h2{font:500 clamp(1.375rem,1.15rem + 1vw,1.875rem)/1.2 var(--display);margin:0 0 .25rem;text-wrap:balance}
+h3{font:500 1.0625rem/1.3 var(--display);margin:1.5rem 0 .25rem}
 p{margin:0 0 .75rem;max-width:65ch}
-.lede{color:var(--muted);max-width:34rem;margin-bottom:1.5rem}
-section{margin-top:3rem}
-.sub{color:var(--muted);font-size:.875rem;margin-bottom:.5rem}
+section{margin-top:clamp(3rem,6vw,4.5rem);border-top:1px solid var(--ink);padding-top:1rem}
+.sub{color:var(--muted);font-size:.9375rem;margin-bottom:1rem}
 .n{font-family:var(--mono);font-variant-numeric:tabular-nums;font-variant-ligatures:none}
 
-form{display:grid;gap:.375rem;max-width:36rem;margin:0 0 1rem}
-#view+form{margin-top:2.5rem}
+/* The question, and under or beside it the answer: one reading at display size and the sentence it comes from. */
+.hero{padding-top:clamp(1.5rem,4vw,3.5rem)}
+.meta{margin:.5rem 0 0;max-width:none;color:var(--muted);font:.875rem/1.5 var(--mono);font-variant-numeric:tabular-nums;font-variant-ligatures:none;overflow-wrap:anywhere}
+.meta:empty{display:none}
+.meta time{color:var(--ink);margin-right:1rem;white-space:nowrap}
+.meta .tk{white-space:nowrap}
+.answer{margin-top:1.25rem}
+.readout{--n:5;--t:5;--cap:6.5rem;container-type:inline-size;display:flex;flex-direction:column;gap:.75rem;margin:0;max-width:none}
+.reading{display:block;min-width:0}
+.num{display:block;font:500 min(var(--cap),calc(100cqw / var(--n) / .62))/.95 var(--display);font-variant-numeric:lining-nums;letter-spacing:-.03em;color:var(--stamp);overflow-wrap:break-word}
+.plain .num{color:var(--ink)}
+.unit{display:block;margin-top:.25rem}
+.sum,.status.sum{font-size:clamp(1.0625rem,1rem + .4vw,1.25rem);line-height:1.45;max-width:40rem;margin:.75rem 0 0;text-wrap:pretty}
+.status{margin:.75rem 0 0}
+.status:empty{display:none}
+.call{font-weight:600}
+.call.far{color:var(--stamp)}
+[data-view="home"] .readout{min-height:calc(var(--cap) * .95)}
+[data-view="home"] #sum{min-height:4lh}
+[data-view="entry"] .readout:empty,[data-view="entry"] #sum{display:none}
+.ask{margin-top:1.25rem}
+.lede{color:var(--muted);max-width:34rem;margin-bottom:1.25rem}
+
+form{display:grid;gap:.375rem;max-width:36rem;margin:0}
+#view+form{margin-top:3rem}
 label{font-size:.875rem;font-weight:600}
 .field{display:grid;gap:.5rem}
 .field>*{min-width:0}
@@ -57,15 +90,12 @@ input[aria-invalid="true"]{border-color:var(--ink);box-shadow:inset 0 0 0 1px va
 .go,.quiet{font:600 1rem/1.2 var(--sans);border-radius:0;padding:.625rem 1.125rem;min-height:2.75rem;cursor:pointer;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;transition:background-color .15s ease,border-color .15s ease}
 .go{color:var(--paper);background:var(--ink);border:1px solid var(--ink)}
 .go:active{background:var(--press);border-color:var(--press)}
-.quiet{color:var(--ink);background:transparent;border:1px solid var(--rule);margin-top:.75rem}
+.quiet{color:var(--ink);background:transparent;border:1px solid var(--rule);margin-top:1rem}
 .quiet:active{background:var(--line)}
 
-.status{margin:0}
-.status:empty{display:none}
-.status.sum,.sum{font-size:clamp(1.125rem,1rem + .6vw,1.375rem);line-height:1.4;max-width:44rem;margin:0 0 1rem}
-#load{margin-top:.75rem}
-#load .track{height:1.75rem;overflow:hidden;box-shadow:inset 0 0 0 1px var(--line)}
-#load .track::before{content:"";display:block;width:30%;height:100%;background:var(--hatch);box-shadow:inset 0 0 0 1px var(--stamp)}
+#load{margin-top:1rem}
+#load .sweep{height:2.5rem;overflow:hidden;box-shadow:inset 0 0 0 1px var(--line)}
+#load .sweep::before{content:"";display:block;width:30%;height:100%;background:var(--hatch);box-shadow:inset 0 0 0 1px var(--stamp)}
 #view:empty{min-height:100svh}
 
 /* The short bar: the whole width is what went in, the cut at its end is what never came back. */
@@ -74,56 +104,95 @@ input[aria-invalid="true"]{border-color:var(--ink);box-shadow:inset 0 0 0 1px va
 .bar .cut{display:flex;flex:0 1 auto;min-width:3px;margin-left:2px}
 .bar .lost{flex:1 1 0;min-width:0;background:var(--hatch);box-shadow:inset 0 0 0 1px var(--stamp)}
 .bar .open{flex:0 0 auto;min-width:1px;background:var(--stamp)}
-.bar.big{height:1.75rem}
-.axis{margin-top:.25rem;font:.75rem/1.3 var(--mono);color:var(--muted)}
-.axis i{display:block;height:.375rem;border-right:1px solid var(--rule);background:repeating-linear-gradient(90deg,var(--rule) 0 1px,transparent 1px 10%)}
-.axis div{display:grid;grid-template-columns:1fr auto 1fr;gap:.5rem;margin-top:.125rem}
-.axis span:last-child{text-align:right}
-.key{list-style:none;margin:.75rem 0 0;padding:0;display:flex;flex-wrap:wrap;gap:.25rem 1.5rem;font-size:.875rem}
-.key li{display:flex;align-items:center;gap:.5rem}
-.key i{flex:none;width:.875rem;height:.625rem;background:var(--ink)}
+.bar.big{height:2.5rem}
+.bar.big .lost{background:repeating-linear-gradient(135deg,var(--stamp) 0 2px,transparent 2px 7px)}
+.tall .bar.big{height:clamp(3rem,2.4rem + 3vw,4.5rem)}
+
+/* A graduated scale: labelled ticks over a ruler. --n is the number of labelled steps, each split in five. */
+.axis{--n:10;position:relative;display:block;height:1.75rem;font:.75rem/1.125rem var(--mono);font-variant-numeric:tabular-nums;color:var(--muted)}
+.axis::before{content:"";position:absolute;inset:auto 0 0;height:.5rem;box-shadow:inset -1px 0 var(--rule);
+  background:linear-gradient(90deg,var(--rule) 1px,transparent 1px) 0 0/calc(100% / var(--n)) 100%,linear-gradient(90deg,var(--rule) 1px,transparent 1px) 0 100%/calc(100% / var(--n) / 5) 50% repeat-x}
+.axis .tk{position:absolute;bottom:.625rem;transform:translateX(-50%);white-space:nowrap}
+.axis .tk:first-child{transform:none}
+.axis .tk.end{transform:translateX(-100%)}
+.axis .mid{display:none}
+.axis.under::before{inset:0 0 auto;background-position:0 0,0 0}
+.axis.under .tk{bottom:auto;top:.625rem}
+.axis.marked{height:auto;padding-bottom:1.75rem}
+.axis.marked::after{content:"";position:absolute;left:var(--mark);bottom:0;width:1px;height:.5rem;background:var(--ink)}
+.mk{display:block;width:fit-content;max-width:calc(100% - var(--mark));margin-left:var(--mark);padding:0 0 .125rem .375rem;border-left:1px solid var(--ink);color:var(--ink);overflow-wrap:anywhere}
+.mk.flip{max-width:var(--mark);margin:0 calc(100% - var(--mark)) 0 auto;padding:0 .375rem .125rem 0;border-left:0;border-right:1px solid var(--ink);text-align:right}
+
+/* The whole bar under its scale, and the last few percent of it drawn again, larger. */
+.measure{margin-top:1.25rem}
+.fan{display:block;width:100%;height:1.5rem;overflow:visible}
+.fan path{fill:none;stroke:var(--rule);stroke-width:1;vector-effect:non-scaling-stroke}
+.zoomed{margin:.125rem 0 0;max-width:none;color:var(--muted);font-size:.875rem}
+.key{list-style:none;margin:1.25rem 0 0;padding:0;max-width:34rem;border-top:1px solid var(--rule);font-size:.9375rem}
+.key li{display:flex;flex-wrap:wrap;align-items:baseline;gap:0 .625rem;padding:.3125rem 0;border-bottom:1px solid var(--line)}
+.key i{flex:none;align-self:center;width:.875rem;height:.625rem;background:var(--ink)}
 .key .k2{background:var(--hatch);box-shadow:inset 0 0 0 1px var(--stamp)}
 .key .k3{background:var(--stamp)}
+.key .figs{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:0 .75rem;margin-left:auto}
+.key .n{min-width:4.25rem;text-align:right;font-size:.875rem;overflow-wrap:anywhere}
+.notes{margin-top:1.25rem}
 .note{color:var(--muted);font-size:.875rem;margin:.75rem 0 0}
+.notes .note:first-child{margin-top:0}
 .claim{font:.8125rem/1.5 var(--mono);font-variant-ligatures:none;white-space:pre-wrap;overflow-wrap:anywhere;background:var(--field);border:1px solid var(--line);padding:1rem;margin:.75rem 0 0;max-width:46rem}
-.foot{max-width:62rem;margin:0 auto;padding:0 1rem 2.5rem;color:var(--muted);font-size:.875rem}
-.foot p{margin:0}
+.foot{padding-bottom:2.5rem;color:var(--muted);font-size:.875rem}
+.foot p{margin:0;max-width:none;border-top:1px solid var(--line);padding-top:1rem}
 
-.rows{list-style:none;margin:0;padding:0;border-top:1px solid var(--line)}
+/* A list measured on one scale: every row's mark starts at zero and ends at its cost. */
+.heads{display:block;color:var(--muted);font:600 .75rem/1.3 var(--sans)}
+.heads>:not(.axis){display:none}
+.rows{list-style:none;margin:0;padding:0;border-top:1px solid var(--rule)}
 .rows>li{border-bottom:1px solid var(--line)}
-.row,.swap{display:flex;flex-wrap:wrap;align-items:baseline;gap:.25rem .75rem}
-.row{padding:.625rem 0}
-.row>*,.swap>*{min-width:0}
-.id{flex:1 1 9rem;overflow-wrap:anywhere}
-.when{flex:1 1 7rem}
-.fig{flex:0 1 auto;margin-left:auto;display:flex;flex-wrap:wrap;justify-content:flex-end;gap:0 .5rem;font:.875rem/1.5 var(--mono);font-variant-numeric:tabular-nums;font-variant-ligatures:none;overflow-wrap:anywhere}
-.row .bar,.swap .bar{flex:0 0 100%;align-self:center}
-.facts{flex:0 0 100%;display:flex;flex-wrap:wrap;gap:0 1.25rem;color:var(--muted);font:.875rem/1.5 var(--mono);font-variant-numeric:tabular-nums;font-variant-ligatures:none;overflow-wrap:anywhere}
-.what{flex:0 0 100%;color:var(--muted);font:.875rem/1.5 var(--mono);font-variant-ligatures:none;overflow-wrap:anywhere}
+.row{display:flex;flex-wrap:wrap;align-items:baseline;gap:.25rem .75rem;padding:.625rem 0}
+.row>*{min-width:0}
+.id{order:1;flex:1 1 9rem;overflow-wrap:anywhere}
+.when{flex-basis:6rem}
+.fig{order:2;flex:0 1 auto;margin-left:auto;display:flex;flex-wrap:wrap;justify-content:flex-end;gap:0 .625rem;font:.9375rem/1.6 var(--mono);font-variant-numeric:tabular-nums;font-variant-ligatures:none;text-align:right;overflow-wrap:anywhere}
+.tbl .fig,.fig .p{font-weight:600}
+.track{order:3;flex:0 0 100%;position:relative;display:flex;align-items:center;height:1.25rem;
+  background:linear-gradient(90deg,var(--line) 1px,transparent 1px) 0 0/calc(100% / var(--n)) 100%;box-shadow:inset 1px 0 var(--rule),inset -1px 0 var(--line)}
+.track i{flex:none;height:.75rem}
+.track .lost{background:var(--hatch);box-shadow:inset 0 0 0 1px var(--stamp)}
+.track .open{background:var(--stamp)}
+.track .on{min-width:2px}
+.marked .track::after{content:"";position:absolute;left:var(--mark);top:0;bottom:0;width:1px;background:var(--ink)}
+.facts{order:4;flex:0 0 100%;display:flex;flex-wrap:wrap;gap:0 1.125rem;color:var(--muted);font:.8125rem/1.6 var(--mono);font-variant-numeric:tabular-nums;font-variant-ligatures:none;overflow-wrap:anywhere}
+.what{order:4;flex:0 0 100%;color:var(--muted);font:.8125rem/1.6 var(--mono);font-variant-ligatures:none;overflow-wrap:anywhere}
 .what .tk{white-space:nowrap}
-.flag{flex:0 0 100%;font-size:.875rem;font-weight:600;overflow-wrap:anywhere}
+.flag{order:5;flex:0 0 100%;font-size:.8125rem;font-weight:600;overflow-wrap:anywhere}
 .un{color:var(--muted);font-size:.8125rem;margin-left:.5rem;white-space:nowrap}
-.addr{position:relative;background:none;border:0;border-radius:0;padding:0;font:1rem/1.5 var(--mono);font-variant-ligatures:none;color:var(--ink);text-align:left;text-decoration:underline dotted;text-underline-offset:.2em;cursor:pointer}
-.addr::before{content:"";position:absolute;inset:-.625rem 0}
+.addr{position:relative;background:none;border:0;border-radius:0;padding:0;font:.9375rem/1.5 var(--mono);font-variant-ligatures:none;color:var(--ink);text-align:left;text-decoration:underline dotted;text-underline-offset:.2em;cursor:pointer}
+.addr::before{content:"";position:absolute;inset:-.75rem 0}
 .addr:active{color:var(--press)}
 .addr .f,.addr[aria-expanded="true"] .s{display:none}
 .addr[aria-expanded="true"] .f{display:inline;overflow-wrap:anywhere;user-select:text;-webkit-user-select:text}
 
-summary{list-style:none;position:relative;cursor:pointer;padding:.75rem 1.5rem .75rem 0}
+summary{list-style:none;position:relative;cursor:pointer;padding:.125rem 1.75rem .125rem 0}
 summary::-webkit-details-marker{display:none}
 summary::after{content:"";position:absolute;right:.25rem;top:1.125rem;width:.5rem;height:.5rem;border-right:1.5px solid var(--ink);border-bottom:1.5px solid var(--ink);transform:rotate(45deg)}
 details[open]>summary::after{top:1.375rem;transform:rotate(-135deg)}
 summary:active{background:var(--line)}
-.ev{padding:0 0 1.25rem;max-width:46rem;font:.875rem/1.5 var(--mono);font-variant-numeric:tabular-nums;font-variant-ligatures:none}
-.ev h3:first-child{margin-top:.25rem}
-.ev dl{margin:0;display:grid;grid-template-columns:minmax(33%,1fr) auto;row-gap:.125rem}
+
+/* The evidence of one swap: ruled lines, figures to the right, totals under a double rule. */
+.ev{padding:0 0 1.5rem;font:.875rem/1.5 var(--mono);font-variant-numeric:tabular-nums;font-variant-ligatures:none}
+.ev h3{border-bottom:1px solid var(--rule);padding-bottom:.25rem;margin-bottom:0}
+.pan{display:grid;grid-template-rows:auto 1fr auto;align-content:start}
+.ev dl{margin:0;display:grid;grid-template-columns:minmax(33%,1fr) auto;align-content:start}
+.ev dt,.ev dd{padding:.25rem 0;border-bottom:1px solid var(--line)}
 .ev dt{overflow-wrap:anywhere}
 .ev dd{margin:0;padding-left:1rem;text-align:right;overflow-wrap:anywhere}
-.ev .tot{border-top:1px solid var(--line);padding-top:.125rem;font-weight:600}
-.ev p{margin:.25rem 0;overflow-wrap:anywhere}
+.ev .tot{border-top:1px solid var(--ink);border-bottom:3px double var(--ink);margin-top:-1px;font-weight:600}
+.ev p{margin:.5rem 0 0;max-width:46rem;overflow-wrap:anywhere}
+.ev .tok{margin-top:.75rem;font-weight:600}
 .ev a{display:inline-block;padding:.75rem 0}
-#method{margin-top:3rem;border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
-#method summary{font-weight:600}
+#method{margin-top:clamp(3rem,6vw,4.5rem);border-top:1px solid var(--ink);border-bottom:1px solid var(--line)}
+#method summary{padding:.875rem 1.75rem .875rem 0;font:500 1.25rem/1.3 var(--display)}
+#method summary::after{top:1.25rem}
+#method[open]>summary::after{top:1.5rem}
 #method ul{margin:0 0 .75rem;padding-left:1.25rem;max-width:65ch}
 #method li{margin-bottom:.25rem}
 #method>:last-child{margin-bottom:1.25rem}
@@ -131,18 +200,58 @@ summary:active{background:var(--line)}
 
 @media (min-width:34rem){
   .field{grid-template-columns:minmax(0,1fr) auto}
+  .axis .mid{display:block}
+  .ask{margin-top:1.75rem}
+  [data-view="home"] #sum{min-height:3lh}
 }
 @media (min-width:52rem){
-  h1{letter-spacing:-.02em}
-  .row,.swap{display:grid;grid-template-columns:13rem minmax(0,1fr) 9rem;gap:.125rem 1.5rem;align-items:center}
-  .swap{grid-template-columns:13rem minmax(0,1fr) 15rem}
-  .row .id,.swap .when{grid-column:1}
-  .row .bar,.swap .bar{grid-column:2;grid-row:1}
-  .fig{grid-column:3;grid-row:1}
-  .facts,.what,.flag{grid-column:2 / 4}
-  .row.plain .facts{grid-row:1;grid-column:2}
-  .facts span{min-width:7rem}
-  .ev{margin-left:14.5rem}
+  h1{letter-spacing:-.01em}
+  h1.wallet{letter-spacing:0}
+  .sw .row,.sw .heads{display:grid;grid-template-columns:9rem minmax(0,1fr) 13rem;gap:.125rem 1.5rem;align-items:center}
+  .sw .heads{padding-right:1.75rem;align-items:end}
+  .sw .heads>:not(.axis){display:block;padding-bottom:.375rem}
+  .sw .heads>:last-child{text-align:right}
+  .sw .when{grid-column:1;grid-row:1}
+  .sw .track{grid-column:2;grid-row:1;height:1.75rem}
+  .sw .fig{grid-column:3;grid-row:1}
+  .sw .what,.sw .flag{grid-column:2 / 4}
+  .pans,.refs,.pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 3rem}
+  .measure.split{display:grid;grid-template-columns:minmax(0,34rem) minmax(0,1fr);gap:0 4rem;align-items:start}
+  .measure.split>:not(.key):not(.notes){grid-column:1 / -1}
+  .measure.split .notes{margin-top:1.75rem}
+  .measure:not(.split) .key{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:0 3rem;max-width:none;border-top:0}
+  .measure:not(.split) .key li{border-top:1px solid var(--rule)}
+  .fan{height:2rem}
+}
+@media (min-width:64rem){
+  [data-view="home"] .hero{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,.75fr);grid-template-rows:auto 1fr;grid-template-areas:"q a" "f a";column-gap:4rem}
+  h1{font-size:clamp(2.5rem,4.2vw,3.75rem);line-height:1.06;letter-spacing:-.02em}
+  h1.wallet{font-size:1.125rem;line-height:1.45}
+  [data-view="home"] h1{grid-area:q}
+  [data-view="home"] .answer{grid-area:a;margin-top:0}
+  [data-view="home"] .ask{grid-area:f}
+  [data-view="home"] #sum{min-height:0}
+  [data-view="home"] .readout{--cap:8.5rem}
+  [data-view="entry"] .readout{--cap:7rem;flex-flow:row wrap;align-items:flex-start;gap:1rem 4rem}
+  [data-view="entry"] .num{font-size:min(var(--cap),calc(100cqw / var(--t) / .62))}
+  .tbl .row,.tbl .heads{display:grid;grid-template-columns:minmax(0,14rem) 5rem 5rem 8rem 4.5rem minmax(0,1fr) 6.5rem;column-gap:1.5rem;align-items:center;padding:0}
+  .tbl .heads{align-items:end}
+  .tbl .heads>:not(.axis){display:block;padding-bottom:.375rem}
+  .tbl .heads .h{text-align:right}
+  .tbl .row>*,.tbl .f{grid-row:1}
+  .tbl .id{grid-column:1}
+  .tbl .f:nth-child(1){grid-column:2}
+  .tbl .f:nth-child(2){grid-column:3}
+  .tbl .f:nth-child(3){grid-column:4}
+  .tbl .f:nth-child(4){grid-column:5}
+  .tbl .track{grid-column:6}
+  .tbl .fig{grid-column:7}
+  .tbl .facts{display:contents}
+  .tbl .f{position:relative;color:var(--ink);font:.875rem/1.5 var(--mono);font-variant-numeric:tabular-nums;text-align:right;overflow-wrap:anywhere}
+  .tbl .u{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+  .tbl .f:empty{visibility:hidden}
+  .tbl .track{align-self:stretch;height:auto;min-height:2.75rem}
+  .tbl .fig{margin:0}
 }
 @media (hover:hover) and (pointer:fine){
   .go:hover{background:var(--press);border-color:var(--press)}
@@ -154,28 +263,38 @@ summary:active{background:var(--line)}
 @media (prefers-reduced-motion:no-preference){
   .go,.quiet{transition:background-color .15s ease,border-color .15s ease,transform .1s ease}
   .go:active,.quiet:active{transform:scale(.97)}
-  #load .track::before{animation:sweep 1.4s linear infinite}
+  #load .sweep::before{animation:sweep 1.4s linear infinite}
 }
 @keyframes sweep{from{transform:translateX(-100%)}to{transform:translateX(334%)}}
 </style>
+<script>document.documentElement.dataset.view = /^\/[ws]\//.test(location.pathname) ? 'entry' : 'home';</script>
 </head>
 <body>
-<header class="top">
+<header class="top"><div>
   <a class="brand" href="/"><span class="bar" aria-hidden="true"><span class="kept"></span><span class="cut" style="width:30%"><span class="lost"></span></span></span>Shortchange</a>
-</header>
+</div></header>
 <main>
-  <h1 id="title">How much of your swap never came back</h1>
-  <p id="lede" class="lede">Paste a Solana wallet, or the signature of one swap. Each swap is weighed against the market price around it.</p>
-  <form id="check" novalidate>
-    <label for="wallet" id="wallet-label">Solana wallet address or transaction signature</label>
-    <div class="field">
-      <input id="wallet" name="wallet" type="text" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" enterkeyhint="go" translate="no" aria-describedby="wallet-err">
-      <button class="go" type="submit">Check swaps</button>
+  <div class="hero">
+    <h1 id="title">How much of your swap never came back</h1>
+    <p id="meta" class="meta"></p>
+    <div id="answer" class="answer">
+      <p id="big" class="readout"></p>
+      <p id="sum" class="sum"></p>
+      <p id="status" class="status" role="status"></p>
     </div>
-    <p class="err" id="wallet-err"></p>
-  </form>
-  <p id="status" class="status" role="status"></p>
-  <div id="load" hidden><div class="track"></div></div>
+    <div class="ask">
+      <p id="lede" class="lede">Paste a Solana wallet, or the signature of one swap. Each swap is weighed against the market price around it.</p>
+      <form id="check" novalidate>
+        <label for="wallet" id="wallet-label">Solana wallet address or transaction signature</label>
+        <div class="field">
+          <input id="wallet" name="wallet" type="text" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" enterkeyhint="go" translate="no" aria-describedby="wallet-err">
+          <button class="go" type="submit">Check swaps</button>
+        </div>
+        <p class="err" id="wallet-err"></p>
+      </form>
+    </div>
+  </div>
+  <div id="load" hidden><div class="sweep"></div></div>
   <div id="view"></div>
   <details id="method">
     <summary>How this is measured</summary>
@@ -225,28 +344,37 @@ summary:active{background:var(--line)}
   const roundF = new Intl.NumberFormat(undefined, { maximumSignificantDigits: 6 });
   const wholeF = new Intl.NumberFormat(undefined, { maximumFractionDigits: 3 });
   const exactF = new Intl.NumberFormat(undefined, { maximumFractionDigits: 9 });
+  // The labels of a scale: as few digits as the step needs, and a short form once the figure is long.
+  const tickF = new Intl.NumberFormat(undefined, { style: 'percent', maximumFractionDigits: 3 });
+  const farTickF = new Intl.NumberFormat(undefined, { style: 'percent', notation: 'compact', maximumSignificantDigits: 3 });
+  const timesF = new Intl.NumberFormat(undefined, { maximumFractionDigits: 1 });
   const plural = new Intl.PluralRules('en');
   const cents = (v) => Math.round(v * 100) / 100 || 0;
   const usd = (v) => (ok(v) ? usdF.format(cents(v)) : null);
   const pct = (v) => (ok(v) ? pctF.format(cents(v) / 100) : null);
+  const tick = (v) => (v >= 1e4 ? farTickF : tickF).format(v / 100);
   // A unit price keeps six significant digits under a dollar, where two decimals would read as nothing.
   const price = (v) => (ok(v) ? (Math.abs(v) >= 1 ? wholePriceF : priceF).format(v) : null);
   // An amount in a row: whole from a thousand up, three decimals from one, six significant digits below.
   const rounded = (v) => (ok(v) ? (Math.abs(v) >= 1000 ? intF : Math.abs(v) >= 1 ? wholeF : roundF).format(v) : '');
-  const count = (v, one, many) => `${intF.format(ok(v) ? v : 0)}\u00a0${plural.select(ok(v) ? v : 0) === 'one' ? one : many}`;
+  const unit = (v, one, many) => (plural.select(ok(v) ? v : 0) === 'one' ? one : many);
+  const count = (v, one, many) => `${intF.format(ok(v) ? v : 0)} ${unit(v, one, many)}`;
   const short = (v) => (cents(v) < 0 ? `${usd(-v)} ahead` : `${usd(v)} short`);
   // A share of what went in that never came back; when more came back than went in, it says so in words.
   const share = (v) => (ok(v) && cents(v) < 0 ? `<span>${pct(-v)}</span><span>ahead</span>` : ok(v) ? `<span>${pct(v)}</span>` : null);
   // The floor in USD: the cost on the side (before or after) with the smaller percentage.
   const floorUsd = (c) => (ok(c.cost_after_pct) && c.cost_after_pct < c.cost_pct ? c.cost_after_usd : c.cost_usd);
-  const sol = (lamports) => `${exactF.format(lamports / 1e9)}\u00a0SOL`;
+  // What a swap paid in the open (network fee, tips, side payments), in USD and as a percent of what went in.
+  const openUsd = (c) => c.network_fee_usd + c.tips_usd + c.side_payments_usd;
+  const openPct = (c) => (ok(c.gave_usd) && c.gave_usd > 0 ? (openUsd(c) / c.gave_usd) * 100 : 0);
+  const sol = (lamports) => `${exactF.format(lamports / 1e9)} SOL`;
 
   const dayTime = new Intl.DateTimeFormat(undefined, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
   const fullTime = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'long' });
   const clock = new Intl.DateTimeFormat(undefined, { hour: 'numeric', minute: '2-digit', timeZoneName: 'short' });
   const at = (ts, f) => (ok(ts) && ts > 0 ? f.format(new Date(ts * 1000)) : null);
 
-  const clip = (address) => (address.length > 12 ? `${address.slice(0, 4)}\u2026${address.slice(-4)}` : address);
+  const clip = (address) => (address.length > 12 ? `${address.slice(0, 4)}…${address.slice(-4)}` : address);
   const asset = (mint) => NAMES[mint] || clip(String(mint));
   const assetFull = (mint) => NAMES[mint] || String(mint);
   const named = (name) => (typeof name === 'string' && name.trim() ? name.trim() : null);
@@ -255,83 +383,140 @@ summary:active{background:var(--line)}
   const address = (full) => `<button type="button" class="addr" aria-expanded="false" aria-label="${esc(full)}" translate="no"><span class="s">${esc(clip(full))}</span><span class="f">${esc(full)}</span></button>`;
   const who = (name, full) => (named(name) ? `<span dir="auto">${esc(named(name))}</span>` : `${address(String(full))}<span class="un">unnamed</span>`);
 
-  // The short bar. `cost` and `open` are percent of what went in; a cost of zero or less draws no cut.
-  function bar(cost, open, big) {
-    if (!ok(cost)) return '';
-    const cut = Math.min(Math.max(cost, 0), 100);
-    const taken = Math.min(Math.max(ok(open) ? open : 0, 0), cut);
-    const label = cut > 0 ? `${pct(100 - cut)} came back, ${pct(cut - taken)} lost to a worse price, ${pct(taken)} charged in the open` : 'Nothing lost';
-    const end = cut > 0 ? `<span class="cut" style="width:${cut}%"><span class="lost"></span>${taken > 0 ? `<span class="open" style="width:${(taken / cut) * 100}%"></span>` : ''}</span>` : '';
-    return `<div class="bar${big ? ' big' : ''}" role="img" aria-label="${esc(label)}"><span class="kept"></span>${end}</div>`;
+  // The reading at display size. Its width in digits sets the type size, so a long figure still fits its column.
+  const girth = (s) => [...s].reduce((w, ch) => w + (/[.,\s]/.test(ch) ? 0.5 : ch === '%' ? 1.5 : 1), 0);
+  function reading(items) {
+    const big = $('big');
+    big.innerHTML = items.map((r) => `<span class="reading${r.plain ? ' plain' : ''}"><span class="num">${esc(r.num)}</span>${r.unit ? `<span class="unit">${esc(r.unit)}</span>` : ''}</span>`).join('');
+    big.style.setProperty('--n', Math.max(5, ...items.map((r) => girth(r.num))));
+    big.style.setProperty('--t', Math.max(5, items.reduce((w, r) => w + girth(r.num), 3 * (items.length - 1))));
   }
 
-  // The big bar with its scale and key, for the ledger's totals and a wallet's.
-  function measure(t) {
+  // A scale from zero to a round figure at or above the largest value, in a handful of even steps.
+  function span(max) {
+    if (!(max > 0)) return { top: 1, n: 4 };
+    const raw = max / 5, size = 10 ** Math.floor(Math.log10(raw)), m = raw / size;
+    const step = (m <= 1 ? 1 : m <= 2 ? 2 : m <= 2.5 ? 2.5 : m <= 5 ? 5 : 10) * size;
+    const n = Math.max(1, Math.ceil(max / step - 1e-9));
+    return { top: n * step, n };
+  }
+
+  // The labels of a scale: [position in percent of its width, text, whether a narrow screen leaves it out].
+  const labels = (list) => list.map(([x, text, mid]) => `<span class="tk${x === 100 ? ' end' : mid ? ' mid' : ''}" style="left:${x}%">${text}</span>`).join('');
+
+  // One row's mark on a shared scale of cost: hatched for a worse price, solid for what was charged in the open.
+  // `fit` gives it its length once the scale of its list is known.
+  function track(cost, open, label) {
+    if (!ok(cost)) return '<span class="track" aria-hidden="true"></span>';
+    const v = Math.max(cost, 0), o = Math.min(Math.max(ok(open) ? open : 0, 0), v);
+    const says = label || (v > 0 ? `${pct(v)} never came back: ${pct(v - o)} lost to a worse price, ${pct(o)} charged in the open` : 'Nothing lost');
+    return `<span class="track" data-v="${v}" data-o="${o}" role="img" aria-label="${esc(says)}"><i class="lost${v - o > 0 ? ' on' : ''}"></i><i class="open${o > 0 ? ' on' : ''}"></i></span>`;
+  }
+
+  // Sets a list's scale from the rows on show: zero to the largest cost among them, with its ticks and its marker.
+  function fit(box) {
+    const tracks = [...box.querySelectorAll('.track[data-v]')];
+    const { top, n } = span(Math.max(0, ...tracks.filter((t) => !t.closest('li[hidden]')).map((t) => Number(t.dataset.v))));
+    box.style.setProperty('--n', n);
+    for (const t of tracks) {
+      const v = Number(t.dataset.v), o = Number(t.dataset.o);
+      t.children[0].style.width = `${(Math.min(v - o, top) / top) * 100}%`;
+      t.children[1].style.width = `${(Math.min(o, top - Math.min(v - o, top)) / top) * 100}%`;
+    }
+    const mark = Number(box.dataset.mark), marked = mark > 0 && mark <= top, x = (mark / top) * 100;
+    const axis = box.querySelector('.axis');
+    // Where the type is large for the width, every second step is labelled, or only the two ends.
+    const room = axis.clientWidth / parseFloat(getComputedStyle(axis).fontSize) / 3.6;
+    const every = room >= n + 1 ? 1 : room >= Math.floor(n / 2) + 1 ? 2 : n;
+    axis.innerHTML = labels(Array.from({ length: n + 1 }, (_, i) => [(i / n) * 100, tick((top / n) * i)]).filter((_, i) => i % every === 0)) + (marked ? `<span class="mk${x > 55 ? ' flip' : ''}">${esc(box.dataset.markLabel)}</span>` : '');
+    axis.classList.toggle('marked', marked);
+    box.classList.toggle('marked', marked);
+    if (marked) box.style.setProperty('--mark', `${x}%`);
+  }
+  const fitAll = () => { for (const box of $('view').querySelectorAll('.scaled')) fit(box); };
+
+  // The short bar at full size under its scale. A cut too thin to read is drawn again below, magnified, with the
+  // end of the scale spread out under it. `cost` and `open` are percent of what went in; `rows` is the key.
+  function measure(cost, open, rows, extra = '', kind = '') {
+    if (!ok(cost)) return extra;
+    const cut = Math.min(Math.max(cost, 0), 100);
+    const taken = Math.min(Math.max(ok(open) ? open : 0, 0), cut);
+    const says = cut > 0 ? `${pct(100 - cut)} came back, ${pct(cut - taken)} lost to a worse price, ${pct(taken)} charged in the open` : 'Nothing lost';
+    const strip = (width, hidden) => `<div class="bar big"${hidden ? ' aria-hidden="true"' : ` role="img" aria-label="${esc(says)}"`}><span class="kept"></span>${cut > 0 ? `<span class="cut" style="width:${width}%"><span class="lost"></span>${taken > 0 ? `<span class="open" style="width:${(taken / cut) * 100}%"></span>` : ''}</span>` : ''}</div>`;
+    const { top: last, n } = span(cut);
+    const zoom = cut > 0 && last <= 20 ? `<svg class="fan" viewBox="0 0 100 10" preserveAspectRatio="none" aria-hidden="true"><path d="M${100 - last} 0L0 10M100 0V10"/></svg>
+      ${strip((cut / last) * 100, true)}
+      <div class="axis under" style="--n:${n}" aria-hidden="true">${labels(Array.from({ length: n + 1 }, (_, i) => [(i / n) * 100, tick(100 - last + (last / n) * i)]))}</div>
+      <p class="zoomed">The last ${tick(last)} of what went in, magnified ${timesF.format(100 / last)} times</p>` : '';
+    return `<div class="measure${extra ? ' split' : ''}${kind}">
+      <div class="axis" aria-hidden="true">${labels([[0, tick(0)], [50, tick(50), true], [100, `${tick(100)} of what went in`]])}</div>
+      ${strip(cut, false)}${zoom}
+      <ul class="key">${rows.map(([label, ...figures], i) => `<li><i${['', ' class="k2"', ' class="k3"'][i]}></i><span>${label}</span><span class="figs">${figures.filter(Boolean).map((f) => `<span class="n">${f}</span>`).join('')}</span></li>`).join('')}</ul>
+      ${extra}
+    </div>`;
+  }
+
+  // The totals of a ledger or of a wallet on the bar.
+  function totals(t, extra) {
     const cost = t.cost_share_pct, lost = t.shortfall_share_pct;
-    if (!ok(cost)) return '';
+    if (!ok(cost)) return extra || '';
     const open = ok(lost) ? cost - lost : 0;
-    return `${bar(cost, open, true)}
-      <div class="axis" aria-hidden="true"><i></i><div><span>0%</span><span>50%</span><span>100% of what went in</span></div></div>
-      <ul class="key">
-        <li><i></i>Came back <span class="n">${pct(100 - cost)}</span></li>
-        <li><i class="k2"></i>Lost to a worse price <span class="n">${pct(ok(lost) ? lost : cost)}</span></li>
-        <li><i class="k3"></i>Charged in the open <span class="n">${pct(open)}</span></li>
-      </ul>`;
+    return measure(cost, open, [['Came back', pct(100 - cost)], ['Lost to a worse price', pct(ok(lost) ? lost : cost)], ['Charged in the open', pct(open)]], extra);
   }
 
   const line = (label, value, total) => `<dt${total ? ' class="tot"' : ''}>${label}</dt><dd${total ? ' class="tot"' : ''}>${value ?? ''}</dd>`;
 
-  // The evidence of one audit. Machinery words live here and in the closing details only.
+  // The evidence of one audit: what went in beside what came back, then the prices and the arithmetic.
+  // Machinery words live here and in the closing details only.
   function evidence(a) {
     const c = a.costs && typeof a.costs === 'object' ? a.costs : null;
     const before = a.references || [], after = a.after_references || [];
     const priced = (mint) => (NAMES[mint] && mint !== SOL ? 1 : (before.find((r) => r.mint === mint) || {}).close);
     const worth = (amount, mint) => (c && ok(amount) && ok(priced(mint)) ? usd(amount * priced(mint)) : null);
     const side = [...(a.gave || []), ...(a.got || [])];
-    let h = '';
+    let h = '<div class="pans">';
 
-    h += '<h3>What went in</h3><dl>';
+    h += '<div class="pan"><h3>What went in</h3><dl>';
     for (const g of a.gave || []) h += line(`${exactF.format(g.amount)} <span translate="no">${esc(assetFull(g.mint))}</span>`, worth(g.amount, g.mint));
     if (a.network_fee_lamports > 0) h += line(`Network fee, ${sol(a.network_fee_lamports)}`, c && usd(c.network_fee_usd));
     for (const p of a.tips || []) h += line(`Tip, ${sol(p.lamports)} to <span translate="no">${esc(p.receiver)}</span>`, usd(p.usd));
     for (const p of a.side_payments || []) h += line(`Side payment, ${sol(p.lamports)} to <span translate="no">${esc(p.receiver)}</span>`, usd(p.usd));
     for (const p of a.token_side_payments || []) h += line(`Side payment${(a.got || []).some((g) => g.mint === p.mint) ? ' out of the proceeds' : ''}, ${exactF.format(p.amount)} <span translate="no">${esc(assetFull(p.mint))}</span> to <span translate="no">${esc(p.receiver)}</span>`, usd(p.usd));
-    if (c) h += line('Gave', usd(c.gave_usd), true);
-    h += '</dl>';
+    h += `</dl>${c ? `<dl>${line('Gave', usd(c.gave_usd), true)}</dl>` : ''}</div>`;
 
-    h += '<h3>What came back</h3><dl>';
+    h += '<div class="pan"><h3>What came back</h3><dl>';
     for (const g of a.got || []) h += line(`${exactF.format(g.amount)} <span translate="no">${esc(assetFull(g.mint))}</span>`, worth(g.amount, g.mint));
-    if (c) h += line('Got', usd(c.got_usd), true);
-    h += '</dl>';
+    h += `</dl>${c ? `<dl>${line('Got', usd(c.got_usd), true)}</dl>` : ''}</div></div>`;
     if (a.relayer) h += `<p>Sent by <span translate="no">${esc(a.relayer)}</span>, which paid the network fee for this wallet.</p>`;
     for (const p of a.delivered || []) h += `<p>${exactF.format(p.amount)} <span translate="no">${esc(assetFull(p.mint))}</span> of the proceeds went on to <span translate="no">${esc(p.receiver)}</span> in the same transaction. The swap got them, so they are not a cost.</p>`;
     for (const p of a.rent_locked || []) h += `<p>Rent of ${sol(p.lamports)} sits in the wallet's own token account and returns when it is closed. Not a cost.</p>`;
     for (const p of a.float_returned || []) h += `<p>${sol(p.lamports)} went to <span translate="no">${esc(p.receiver)}</span>, which also took a token fee in this swap: a gas sponsor taking back the SOL it lent. Not a cost.</p>`;
 
-    h += '<h3>Reference prices</h3>';
+    h += '<h3>Reference prices</h3><div class="refs">';
     for (const r of before) {
       const later = after.find((x) => x.mint === r.mint);
-      h += `<p translate="no">${esc(assetFull(r.mint))}</p><dl>`;
+      h += `<div><p class="tok" translate="no">${esc(assetFull(r.mint))}</p><dl>`;
       h += line(`Close of the ${at(r.candle_ts, clock) ?? 'last'} candle, before the swap`, price(r.close));
       h += line('Its low', price(r.low));
       h += line('Its high', price(r.high));
       h += later ? line(`Close of the ${at(later.candle_ts, clock) ?? 'first'} candle, after it`, price(later.close)) : line('No candle after the swap yet', null);
-      h += '</dl>';
+      h += '</dl></div>';
     }
+    h += '</div>';
     if (!before.length && !c) h += '<p>No reference candle in the 3 minutes before the swap.</p>';
     if (side.some((g) => NAMES[g.mint] && g.mint !== SOL)) h += '<p>USDC and USDT are taken at $1.00.</p>';
 
     if (c) {
-      h += '<h3>Arithmetic</h3><dl>';
+      h += '<div class="pair"><div><h3>Arithmetic</h3><dl>';
       h += line(`Before: ${usd(c.gave_usd)} less ${usd(c.got_usd)}`, `${usd(c.cost_usd)}, ${pct(c.cost_pct)}`);
       if (ok(c.cost_after_usd)) h += line(`After: ${usd(c.gave_after_usd)} less ${usd(c.got_after_usd)}`, `${usd(c.cost_after_usd)}, ${pct(c.cost_after_pct)}`);
       if (ok(c.floor_pct)) h += line('Floor, the smaller of the two', `${usd(floorUsd(c))}, ${pct(c.floor_pct)}`, true);
-      h += '</dl><h3>The cost before, by part</h3><dl>';
+      h += '</dl></div><div><h3>The cost before, by part</h3><dl>';
       h += line('Network fee', usd(c.network_fee_usd));
       h += line('Tips', usd(c.tips_usd));
       h += line('Side payments', usd(c.side_payments_usd));
       h += line('Execution shortfall, the rest', usd(c.execution_shortfall_usd));
-      h += '</dl>';
+      h += '</dl></div></div>';
     }
     h += `<p>${{
       off_market: 'Verdict: far off market. The floor is 3% or more.',
@@ -350,24 +535,28 @@ summary:active{background:var(--line)}
     return `<div class="ev">${h}</div>`;
   }
 
+  // What a swap traded, in a line: amounts, tokens and who routed it.
+  function trade(a) {
+    const sides = (list) => (list || []).map((g) => `${rounded(g.amount)} <span class="tk" translate="no">${esc(asset(g.mint))}</span>`).join(' and ');
+    let what = `${sides(a.gave) || 'nothing'} for ${sides(a.got) || 'nothing'}`;
+    if (a.router && (named(a.router.name) || a.router.program)) what += ` through <span dir="auto" translate="no">${esc(named(a.router.name) || clip(a.router.program))}</span>`;
+    return what;
+  }
+  const moment = (a) => (at(a.timestamp, dayTime) ? `<time datetime="${new Date(a.timestamp * 1000).toISOString()}">${at(a.timestamp, dayTime)}</time>` : 'Time not recorded');
+
   // One audited swap: a row that opens to its evidence.
   function swap(a) {
     const c = a.costs && typeof a.costs === 'object' ? a.costs : null;
-    const when = at(a.timestamp, dayTime);
-    const sides = (list) => (list || []).map((g) => `${rounded(g.amount)}\u00a0<span class="tk" translate="no">${esc(asset(g.mint))}</span>`).join(' and ');
-    let what = `${sides(a.gave) || 'nothing'} for ${sides(a.got) || 'nothing'}`;
-    if (a.router && (named(a.router.name) || a.router.program)) what += ` through <span dir="auto" translate="no">${esc(named(a.router.name) || clip(a.router.program))}</span>`;
-    let fig = '<span>not priced</span>', strip = '', flag = '';
+    let fig = '<span>not priced</span>', mark = track(), flag = '';
     if (a.verdict === 'unsteady_market' || a.verdict === 'above_market') fig = '<span>not judged</span>';
     else if (c) {
-      const open = ok(c.gave_usd) && c.gave_usd > 0 ? ((c.network_fee_usd + c.tips_usd + c.side_payments_usd) / c.gave_usd) * 100 : 0;
-      fig = `<span>${short(c.cost_usd)}</span><span>${pct(Math.abs(c.cost_pct))}</span>`;
-      strip = bar(c.cost_pct, open);
+      fig = `<span>${short(c.cost_usd)}</span><span class="p">${pct(Math.abs(c.cost_pct))}</span>`;
+      mark = track(c.cost_pct, openPct(c));
       if (a.verdict === 'off_market' && ok(c.floor_pct)) flag = `<span class="flag">Far off market: at least ${usd(floorUsd(c))} short at the price before and after</span>`;
     }
-    return `<li><details><summary><span class="swap">
-      <span class="when">${when ? `<time datetime="${new Date(a.timestamp * 1000).toISOString()}">${when}</time>` : 'Time not recorded'}</span>
-      <span class="fig">${fig}</span>${strip}<span class="what">${what}</span>${flag}
+    return `<li><details><summary><span class="row">
+      <span class="id when">${moment(a)}</span>
+      <span class="fig">${fig}</span>${mark}<span class="what">${trade(a)}</span>${flag}
     </span></summary>${evidence(a)}</details></li>`;
   }
 
@@ -378,51 +567,70 @@ summary:active{background:var(--line)}
     return `<${tag} class="rows" id="${id}">${items}</${tag}>${more}`;
   }
 
+  // A figure in a row with its unit. On a wide screen the unit moves to the head of its column.
+  const fact = (figure, words) => `<span class="f">${figure} <span class="u">${words}</span></span>`;
+  // The cost of all swaps of a ledger or wallet, marked on the scale of each of its lists.
+  const marker = (t, words) => (ok(t.cost_share_pct) && t.cost_share_pct > 0 ? ` data-mark="${t.cost_share_pct}" data-mark-label="${words} ${pct(t.cost_share_pct)}"` : '');
+
   function ledger(d) {
     const t = d.totals || {}, s = d.sample || {};
     const routers = d.routers || [], fees = d.fee_accounts || [], worst = d.worst || [];
     if (!t.swaps) {
+      $('answer').hidden = true;
       $('view').innerHTML = '<section><p class="sum">No swaps in the ledger yet. Check a wallet above to see its own.</p></section>';
       return;
     }
     const cost = (t.cost_share_pct / 100) * t.volume_usd;
     const middle = ok(t.median_cost_pct) ? ` The middle swap ${cents(t.median_cost_pct) < 0 ? `came out ${pct(-t.median_cost_pct)} ahead` : `lost ${pct(t.median_cost_pct)}`}.` : '';
-    const span = at(s.first_swap_ts, dayTime) && at(s.last_swap_ts, dayTime) ? `<p class="note">Sampled from trending Solana pools between ${at(s.first_swap_ts, dayTime)} and ${at(s.last_swap_ts, dayTime)}.</p>` : '';
+    const sampled = at(s.first_swap_ts, dayTime) && at(s.last_swap_ts, dayTime) ? `<p class="note">Sampled from trending Solana pools between ${at(s.first_swap_ts, dayTime)} and ${at(s.last_swap_ts, dayTime)}.</p>` : '';
     const mark = (d.anchors || [])[0];
     const sealed = mark && mark.signature && mark.sha256 ? `<p class="note">Fingerprint of the first ${intF.format(mark.lines)} lines written to Solana on ${esc(mark.day)}: <a href="https://solscan.io/tx/${encodeURIComponent(mark.signature)}" rel="noopener"><span translate="no">${esc(mark.sha256.slice(0, 16))}</span></a>. <a href="/ledger.jsonl">Download the ledger</a>.</p>` : '';
+    reading([{ num: pct(Math.abs(t.cost_share_pct)), plain: cents(t.cost_share_pct) < 0 }]);
+    $('sum').textContent = `${count(t.swaps, 'swap', 'swaps')} by ${count(t.wallets, 'wallet', 'wallets')} put in ${usd(t.volume_usd)} and came out ${short(cost)}, ${pct(Math.abs(t.cost_share_pct))} of it.${middle}`;
+    const all = marker(t, 'All swaps');
     let h = `<section aria-labelledby="h-sum">
       <h2 id="h-sum">The ledger so far</h2>
-      <p class="sum">${count(t.swaps, 'swap', 'swaps')} by ${count(t.wallets, 'wallet', 'wallets')} put in ${usd(t.volume_usd)} and came out ${short(cost)}, ${pct(Math.abs(t.cost_share_pct))} of it.${middle}</p>
-      ${measure(t)}${span}${sealed}
+      ${totals(t, sampled || sealed ? `<div class="notes">${sampled}${sealed}</div>` : '')}
     </section>`;
 
     h += `<section aria-labelledby="h-routers">
       <h2 id="h-routers">Cost by app and router</h2>
       <p class="sub">The share of what went in that never came back.</p>
-      ${list('routers', routers.map((r) => `<li><div class="row">
+      <div class="scaled tbl"${all}>
+        <div class="heads" aria-hidden="true"><span>App or router</span><span class="h">Swaps</span><span class="h">Wallets</span><span class="h">Put in</span><span class="h">Far off market</span><span class="axis"></span><span class="h">Never came back</span></div>
+        ${list('routers', routers.map((r) => `<li><div class="row">
         <span class="id">${who(r.name, r.program)}</span>
         <span class="fig">${share(r.cost_share_pct) ?? '<span>no volume</span>'}</span>
-        ${bar(r.cost_share_pct, ok(r.shortfall_share_pct) ? r.cost_share_pct - r.shortfall_share_pct : 0)}
-        <span class="facts"><span>${count(r.swaps, 'swap', 'swaps')}</span><span>${count(r.wallets, 'wallet', 'wallets')}</span><span>${usd(r.volume_usd) ?? usd(0)} put in</span><span>${intF.format(r.off_market || 0)} far off market</span></span>
+        ${track(r.cost_share_pct, ok(r.shortfall_share_pct) ? r.cost_share_pct - r.shortfall_share_pct : 0)}
+        <span class="facts">${fact(intF.format(ok(r.swaps) ? r.swaps : 0), unit(r.swaps, 'swap', 'swaps'))}${fact(intF.format(ok(r.wallets) ? r.wallets : 0), unit(r.wallets, 'wallet', 'wallets'))}${fact(usd(r.volume_usd) ?? usd(0), 'put in')}${fact(intF.format(r.off_market || 0), 'far off market')}</span>
       </div></li>`), FIRST.routers, 'routers', 'ol')}
+      </div>
     </section>`;
 
     h += `<section aria-labelledby="h-fees">
       <h2 id="h-fees">Accounts that take a cut</h2>
       <p class="sub">Paid on top of the swap by 3 or more wallets. The figure is the typical cut of a trade.</p>
-      ${fees.length ? list('fees', fees.map((f) => `<li><div class="row plain">
+      ${fees.length ? `<div class="scaled tbl">
+        <div class="heads" aria-hidden="true"><span>Account</span><span class="h">Swaps</span><span class="h">Wallets</span><span class="h">Taken</span><span></span><span class="axis"></span><span class="h">Typical cut</span></div>
+        ${list('fees', fees.map((f) => `<li><div class="row">
         <span class="id">${who(f.name, f.receiver)}</span>
         <span class="fig"><span>${pct(f.median_share_pct) ?? 'not priced'}</span></span>
-        <span class="facts"><span>${count(f.swaps, 'swap', 'swaps')}</span><span>${count(f.wallets, 'wallet', 'wallets')}</span><span>${usd(f.total_usd) ?? usd(0)} taken</span></span>
-      </div></li>`), FIRST.fees, 'accounts') : '<p>No account has taken a cut from 3 or more wallets yet.</p>'}
+        ${track(f.median_share_pct, f.median_share_pct, ok(f.median_share_pct) ? `${pct(f.median_share_pct)} of a trade, charged in the open` : '')}
+        <span class="facts">${fact(intF.format(ok(f.swaps) ? f.swaps : 0), unit(f.swaps, 'swap', 'swaps'))}${fact(intF.format(ok(f.wallets) ? f.wallets : 0), unit(f.wallets, 'wallet', 'wallets'))}${fact(usd(f.total_usd) ?? usd(0), 'taken')}<span class="f"></span></span>
+      </div></li>`), FIRST.fees, 'accounts')}
+      </div>` : '<p>No account has taken a cut from 3 or more wallets yet.</p>'}
     </section>`;
 
     h += `<section aria-labelledby="h-worst">
       <h2 id="h-worst">Fills furthest off the market</h2>
       <p class="sub">Short by 3% or more at the price both a minute before and a minute after.</p>
-      ${worst.length ? list('worst', worst.map(swap), FIRST.worst, 'fills', 'ol') : '<p>No sampled fill was short by 3% or more on both sides.</p>'}
+      ${worst.length ? `<div class="scaled sw"${all}>
+        <div class="heads" aria-hidden="true"><span>When</span><span class="axis"></span><span>Never came back</span></div>
+        ${list('worst', worst.map(swap), FIRST.worst, 'fills', 'ol')}
+      </div>` : '<p>No sampled fill was short by 3% or more on both sides.</p>'}
     </section>`;
     $('view').innerHTML = h;
+    fitAll();
 
     if (ok(s.lines)) {
       $('held').textContent = `The ledger holds ${count(s.lines, 'sampled transaction', 'sampled transactions')}: ${intF.format(s.counted || 0)} judged (${intF.format(s.relayed || 0)} of them sent by a relayer), ${intF.format(s.unsteady_market || 0)} in a market that moved too far, ${intF.format(s.above_market || 0)} that came back far above the market, ${intF.format(s.no_reference || 0)} without a reference, ${intF.format(s.skipped || 0)} skipped.`;
@@ -442,6 +650,7 @@ summary:active{background:var(--line)}
     if (t.swaps) {
       const cost = (t.cost_share_pct / 100) * t.volume_usd;
       const off = t.off_market || 0;
+      if (ok(t.cost_share_pct)) reading([{ num: pct(Math.abs(t.cost_share_pct)), plain: cents(t.cost_share_pct) < 0 }]);
       status.textContent = `${count(t.swaps, 'swap', 'swaps')} in the last ${days} days put in ${usd(t.volume_usd)} and came out ${short(cost)}, ${pct(Math.abs(t.cost_share_pct))} of it. ${off ? `${intF.format(off)} ${off === 1 ? 'was' : 'were'}` : 'None was'} far off the market.`;
     } else {
       status.textContent = `${count(swaps.length, 'swap', 'swaps')} in the last ${days} days, none with a market price within 3 minutes of it, so none could be judged.`;
@@ -451,12 +660,16 @@ summary:active{background:var(--line)}
     if (unpriced > 0 && t.swaps) notes.push(`${count(unpriced, 'swap', 'swaps')} had no market price within 3 minutes and ${unpriced === 1 ? 'is' : 'are'} not counted.`);
     if (skipped) notes.push(`${count(skipped, 'transaction was', 'transactions were')} left out: the wallet's own balances showed no swap.`);
     if (swaps.length + skipped >= NEWEST) notes.push(`Only the newest ${NEWEST} transactions were read.`);
-    $('view').innerHTML = `${measure(t)}
+    $('view').innerHTML = `${totals(t)}
       <section aria-labelledby="h-swaps">
         <h2 id="h-swaps">Swaps, newest first</h2>
-        <ol class="rows" id="swaps">${swaps.map(swap).join('')}</ol>
+        <div class="scaled sw"${marker(t, 'This wallet')}>
+          <div class="heads" aria-hidden="true"><span>When</span><span class="axis"></span><span>Never came back</span></div>
+          <ol class="rows" id="swaps">${swaps.map(swap).join('')}</ol>
+        </div>
         ${notes.map((n) => `<p class="note">${n}</p>`).join('')}
       </section>`;
+    fitAll();
   }
 
   async function get(url) {
@@ -496,12 +709,16 @@ summary:active{background:var(--line)}
     if (button.classList.contains('more')) {
       for (const row of $(button.getAttribute('aria-controls')).querySelectorAll('[data-more]')) row.hidden = !open;
       button.textContent = open ? button.dataset.first : button.dataset.all;
+      // The scale runs to the largest cost on show, so it is set again when rows come or go.
+      fit(button.closest('.scaled'));
     }
   });
 
   async function ledgerView() {
     const { status, body } = await get('/api/ledger');
     if (status !== 200 || !body) {
+      $('big').hidden = true;
+      $('sum').hidden = true;
       $('status').textContent = 'The ledger did not load. Reload the page in a minute.';
       $('status').className = 'status sum';
       $('view').hidden = true;
@@ -554,7 +771,8 @@ summary:active{background:var(--line)}
     form.hidden = false;
   }
 
-  // One transaction: its audit opened, and for a fill far off the market the evidence as text to send.
+  // One transaction: its verdict at display size, the bar at true proportion, the evidence laid open, and for a
+  // fill far off the market the evidence as text to send.
   async function swapView(raw) {
     const form = $('check'), status = $('status');
     $('lede').hidden = true;
@@ -586,11 +804,22 @@ summary:active{background:var(--line)}
 
     if (code === 200 && body) {
       const c = body.costs && typeof body.costs === 'object' ? body.costs : null;
-      if (body.verdict === 'off_market' && c) status.textContent = `This swap put in ${usd(c.gave_usd)} and came out ${short(c.cost_usd)}, ${pct(Math.abs(c.cost_pct))} of it. Far off the market: at least ${pct(c.floor_pct)} under it both a minute before and a minute after.`;
-      else if (body.verdict === 'in_line' && c) status.textContent = `This swap put in ${usd(c.gave_usd)} and came out ${short(c.cost_usd)}, ${pct(Math.abs(c.cost_pct))} of it. In line with the market.`;
+      // The cost is shown wherever a row would show it: priced, and not one of the two fills left unjudged.
+      const judged = c && body.verdict !== 'unsteady_market' && body.verdict !== 'above_market';
+      const ahead = c && cents(c.cost_usd) < 0;
+      const said = c && `This swap put in ${usd(c.gave_usd)} and came out ${short(c.cost_usd)}, ${pct(Math.abs(c.cost_pct))} of it.`;
+      if (body.verdict === 'off_market' && c) status.innerHTML = `${said} <strong class="call far">Far off the market: at least ${usd(floorUsd(c))} short, ${pct(c.floor_pct)} under it, both a minute before and a minute after.</strong>`;
+      else if (body.verdict === 'in_line' && c) status.innerHTML = `${said} <strong class="call">In line with the market.</strong>`;
       else status.textContent = 'This swap could not be judged against the market. The reasons are in its evidence below.';
+      if (judged) reading([{ num: usd(Math.abs(c.cost_usd)), unit: ahead ? 'ahead' : 'short', plain: ahead }, { num: pct(Math.abs(c.cost_pct)), unit: 'of what went in', plain: true }]);
+      $('meta').innerHTML = `${moment(body)} ${trade(body)}`;
       const text = typeof body.claim === 'string' ? body.claim : null;
-      $('view').innerHTML = `<ol class="rows" id="swaps">${swap(body).replace('<details>', '<details open>')}</ol>${text ? `
+      const open = c ? openPct(c) : 0;
+      $('view').innerHTML = `${judged ? measure(c.cost_pct, open, [
+        ['Came back', usd(c.got_usd), pct(100 - c.cost_pct)],
+        ['Lost to a worse price', usd(c.execution_shortfall_usd), pct(c.cost_pct - open)],
+        ['Charged in the open', usd(openUsd(c)), pct(open)],
+      ], '', ' tall') : ''}${evidence(body)}${text ? `
         <section aria-labelledby="h-claim">
           <h2 id="h-claim">Evidence to send</h2>
           <p class="note">Plain text for the app that routed this swap. Every figure in it can be recomputed from the transaction and the candles.</p>
