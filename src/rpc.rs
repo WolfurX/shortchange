@@ -1,5 +1,7 @@
-//! Helius parsed transactions. The key rides in the URL, so it is kept out of every error.
+//! Helius parsed transactions, a wallet's history, and the signers of a transaction from the Helius
+//! RPC node. The key rides in the URL, so it is kept out of every error.
 
+use std::collections::HashMap;
 use std::time::Duration;
 
 use serde_json::{Value, json};
@@ -7,6 +9,10 @@ use serde_json::{Value, json};
 const URL: &str = "https://api.helius.xyz/v0/transactions";
 /// Helius takes at most this many signatures per request.
 const BATCH: usize = 100;
+const HISTORY_URL: &str = "https://api.helius.xyz/v0/addresses";
+const RPC_URL: &str = "https://mainnet.helius-rpc.com/";
+/// `getTransaction` calls per RPC request.
+const RPC_BATCH: usize = 25;
 
 pub struct Client {
     key: String,
@@ -32,6 +38,45 @@ impl Client {
                 .map_err(|e| format!("helius transactions: {}", e.to_string().replace(&self.key, "<key>")))?;
             let body: Value = response.body_mut().read_json().map_err(|e| format!("helius transactions: {e}"))?;
             out.extend(body.as_array().cloned().unwrap_or_default());
+        }
+        Ok(out)
+    }
+
+    /// The newest 100 transactions the wallet is part of, parsed.
+    pub fn history(&self, wallet: &str) -> Result<Vec<Value>, String> {
+        let mut response = self
+            .agent
+            .get(format!("{HISTORY_URL}/{wallet}/transactions?api-key={}&limit=100", self.key))
+            .call()
+            .map_err(|e| format!("helius history: {}", e.to_string().replace(&self.key, "<key>")))?;
+        let body: Value = response.body_mut().read_json().map_err(|e| format!("helius history: {e}"))?;
+        Ok(body.as_array().cloned().unwrap_or_default())
+    }
+
+    /// Who signed each transaction, the sender first. One the node does not return is left out.
+    pub fn signers(&self, signatures: &[String]) -> Result<HashMap<String, Vec<String>>, String> {
+        let mut out = HashMap::new();
+        for batch in signatures.chunks(RPC_BATCH) {
+            let calls: Vec<Value> = batch
+                .iter()
+                .enumerate()
+                .map(|(id, s)| json!({"jsonrpc": "2.0", "id": id, "method": "getTransaction", "params": [s, {"encoding": "json", "maxSupportedTransactionVersion": 1}]}))
+                .collect();
+            let mut response = self
+                .agent
+                .post(format!("{RPC_URL}?api-key={}", self.key))
+                .send_json(&calls)
+                .map_err(|e| format!("helius rpc: {}", e.to_string().replace(&self.key, "<key>")))?;
+            let body: Value = response.body_mut().read_json().map_err(|e| format!("helius rpc: {e}"))?;
+            let replies = body.as_array().ok_or_else(|| format!("helius rpc: {}", body["error"]["message"].as_str().unwrap_or("no batch reply")))?;
+            for reply in replies {
+                let signers = crate::tx::signers(&reply["result"]);
+                if let Some(signature) = reply["id"].as_u64().and_then(|id| batch.get(id as usize))
+                    && !signers.is_empty()
+                {
+                    out.insert(signature.clone(), signers);
+                }
+            }
         }
         Ok(out)
     }

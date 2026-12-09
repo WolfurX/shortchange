@@ -58,9 +58,13 @@ fn sample_block_counts_the_lines() {
     let mut records = records();
     records.push(json!({"signature": "s", "wallet": "w", "pool": "p", "skipped": "not_the_senders_swap", "sampled_at": 1}));
     records.push(json!({"wallet": "someone", "timestamp": 1_796_000_000, "costs": null, "verdict": "no_reference"}));
+    // A counted swap that a relayer sent, and one a relayer sent that is not counted.
+    records.push(json!({"wallet": "owner", "relayer": "sender", "timestamp": 1_796_000_100, "verdict": "in_line"}));
+    records.push(json!({"wallet": "owner", "relayer": "sender", "timestamp": 1_796_000_100, "verdict": "one_sided"}));
     let sample = ledger::sample(&records);
-    assert_eq!(sample["lines"], 8);
-    assert_eq!(sample["counted"], 5);
+    assert_eq!(sample["lines"], 10);
+    assert_eq!(sample["counted"], 6);
+    assert_eq!(sample["relayed"], 1);
     assert_eq!(sample["unsteady_market"], 1);
     assert_eq!(sample["skipped"], 1);
     assert_eq!(sample["no_reference"], 1);
@@ -70,6 +74,29 @@ fn sample_block_counts_the_lines() {
     let empty = ledger::sample(&[]);
     assert_eq!(empty["lines"], 0);
     assert!(empty["first_swap_ts"].is_null());
+}
+
+/// Coingecko lists a wallet's trades by sender, so swaps a relayer sent for the wallet are read from
+/// the wallet's own history: those another account sent, inside the window, not already listed.
+#[test]
+fn relayed_swaps_come_from_the_wallets_history() {
+    let fixture = load("2YRR4tv5");
+    let history = [fixture["transaction"].clone(), load("2kyuWhpu")["transaction"].clone()];
+    let sender = fixture["wallet"].as_str().unwrap();
+    let owner = "EFdZKp6TLdqxeiq8fS2ACo4k5RKT58TnUjJd2E4WLGWp";
+    let signature = fixture["signature"].as_str().unwrap().to_string();
+    // The swap happened at 1796699396.
+    let found = serve::relayed_swaps(&history, owner, 1_796_699_000, &[]);
+    assert_eq!(found.len(), 1);
+    assert_eq!(found[0].signature, signature);
+    assert_eq!(found[0].relayer.as_deref(), Some(sender));
+
+    assert!(serve::relayed_swaps(&history, sender, 1_796_699_000, &[]).is_empty(), "the relayer has no swap in it");
+    assert!(serve::relayed_swaps(&history, owner, 1_796_699_397, &[]).is_empty(), "before the window");
+    assert!(serve::relayed_swaps(&history, owner, 1_796_699_000, &[signature]).is_empty(), "already listed");
+    // A swap the wallet sent itself is Coingecko's to list, not the history's.
+    let own = load("2kyuWhpu");
+    assert!(serve::relayed_swaps(&history, own["wallet"].as_str().unwrap(), 0, &[]).is_empty());
 }
 
 #[test]

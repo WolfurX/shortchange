@@ -176,17 +176,17 @@ summary:active{background:var(--line)}
   <div id="view"></div>
   <details id="method">
     <summary>How this is measured</summary>
-    <p>Amounts come from the transaction itself: the wallet's balance changes on Solana. Everything it gave up counts (the input, the network fee, tips and side payments to third parties, in SOL or in a token), and everything it received.</p>
+    <p>Amounts come from the transaction itself: the wallet's balance changes on Solana. Everything it gave up counts (the input, the network fee, tips and side payments to third parties, in SOL or in a token), and everything it received. When a relayer sent the transaction, the swap is read from the co-signer whose funds moved, and the relayer's network fee is not that wallet's cost.</p>
     <p>Both sides are valued in USD at the reference: the close of the Coingecko minute candle before the swap, with SOL priced from the busiest SOL/USDC pool and USDC and USDT at 1.00. The cost is gave less got. With no candle in the 3 minutes before the swap there is no verdict.</p>
     <p>A fast token can move more than the cost within a minute. So each swap is priced again at the first candle after it, and the floor is the smaller of the two costs. A fill is called far off market only when its floor is 3% or more. When the reference itself moved more than 10% between the two candles, the fill is not judged and stays out of the ledger.</p>
     <p>The ledger samples recent swaps from Coingecko's trending Solana pools. It groups them by router program (the first program in the transaction that is not a system or token program) and by the accounts that received side payments from 3 or more wallets.</p>
     <h3>Limits</h3>
     <ul>
       <li>On a token with a single pool, a swap's own lasting price impact shows up as the price after it, so the fill reads as in line.</li>
-      <li>Swaps sent by a relayer are skipped: the sender's balances do not show the swap.</li>
+      <li>A transaction with one signer whose tokens only moved between pools (an arbitrage loop) is skipped.</li>
       <li>SOL sent to an account that took no token fee in the same swap counts as a side payment, even if that account lent it earlier.</li>
       <li>A router or fee account has a name only where it was checked by hand. Everything else is shown by address.</li>
-      <li>A wallet check reads the last 7 days, the newest 60 transactions at most.</li>
+      <li>A wallet check reads the newest 60 swaps of the last 7 days. Swaps a relayer sent for the wallet are found only among its newest 100 transactions.</li>
     </ul>
     <p id="held" class="n"></p>
   </details>
@@ -295,6 +295,8 @@ summary:active{background:var(--line)}
     for (const g of a.got || []) h += line(`${exactF.format(g.amount)} <span translate="no">${esc(assetFull(g.mint))}</span>`, worth(g.amount, g.mint));
     if (c) h += line('Got', usd(c.got_usd), true);
     h += '</dl>';
+    if (a.relayer) h += `<p>Sent by <span translate="no">${esc(a.relayer)}</span>, which paid the network fee for this wallet.</p>`;
+    for (const p of a.delivered || []) h += `<p>${exactF.format(p.amount)} <span translate="no">${esc(assetFull(p.mint))}</span> of the proceeds went on to <span translate="no">${esc(p.receiver)}</span> in the same transaction. The swap got them, so they are not a cost.</p>`;
     for (const p of a.rent_locked || []) h += `<p>Rent of ${sol(p.lamports)} sits in the wallet's own token account and returns when it is closed. Not a cost.</p>`;
     for (const p of a.float_returned || []) h += `<p>${sol(p.lamports)} went to <span translate="no">${esc(p.receiver)}</span>, which also took a token fee in this swap: a gas sponsor taking back the SOL it lent. Not a cost.</p>`;
 
@@ -411,7 +413,7 @@ summary:active{background:var(--line)}
     $('view').innerHTML = h;
 
     if (ok(s.lines)) {
-      $('held').textContent = `The ledger holds ${count(s.lines, 'sampled transaction', 'sampled transactions')}: ${intF.format(s.counted || 0)} judged, ${intF.format(s.unsteady_market || 0)} in a market that moved too far, ${intF.format(s.no_reference || 0)} without a reference, ${intF.format(s.skipped || 0)} skipped.`;
+      $('held').textContent = `The ledger holds ${count(s.lines, 'sampled transaction', 'sampled transactions')}: ${intF.format(s.counted || 0)} judged (${intF.format(s.relayed || 0)} of them sent by a relayer), ${intF.format(s.unsteady_market || 0)} in a market that moved too far, ${intF.format(s.no_reference || 0)} without a reference, ${intF.format(s.skipped || 0)} skipped.`;
     }
   }
 

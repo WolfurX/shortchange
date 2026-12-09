@@ -59,16 +59,38 @@ pub fn valid_address(s: &str) -> bool {
     (32..=44).contains(&s.len()) && s.bytes().all(|b| b.is_ascii_alphanumeric() && !b"0OIl".contains(&b))
 }
 
-/// Audits the wallet's swaps of the last `days` days (the first `newest` signatures when given) and hands
+/// The wallet's swaps in `history` (parsed transactions, any order) that another account sent, at or
+/// after `from`, leaving out the signatures in `listed`.
+pub fn relayed_swaps(history: &[Value], wallet: &str, from: i64, listed: &[String]) -> Vec<tx::Effect> {
+    history
+        .iter()
+        .filter(|t| t["feePayer"].as_str() != Some(wallet) && t["transactionError"].is_null())
+        .filter(|t| t["timestamp"].as_i64().is_some_and(|ts| ts >= from))
+        .filter(|t| !listed.iter().any(|s| Some(s.as_str()) == t["signature"].as_str()))
+        .filter_map(|t| tx::effect(t, wallet))
+        .collect()
+}
+
+/// Audits the wallet's swaps of the last `days` days (the `newest` of them when given) and hands
 /// each audit to `each` as it is made. Returns the number of signatures and of transactions that were not
 /// the wallet's swap.
 pub fn audit_wallet(cg: &cg::Client, rpc: &rpc::Client, wallet: &str, days: i64, newest: Option<usize>, mut each: impl FnMut(&Audit)) -> Result<(usize, u32), String> {
     let to = SystemTime::now().duration_since(SystemTime::UNIX_EPOCH).map_err(|e| e.to_string())?.as_secs() as i64;
-    let signatures = cg.wallet_signatures(wallet, to - days * 86_400, to, newest)?;
+    let from = to - days * 86_400;
+    let signatures = cg.wallet_signatures(wallet, from, to, newest)?;
     let parsed = rpc.parsed(&signatures)?;
 
-    let effects: Vec<tx::Effect> = parsed.iter().filter_map(|t| tx::effect(t, wallet)).collect();
+    let mut effects: Vec<tx::Effect> = parsed.iter().filter_map(|t| tx::effect(t, wallet)).collect();
     let skipped = (parsed.len() - effects.len()) as u32;
+    // Coingecko lists trades by sender. Swaps a relayer sent for the wallet are in its own history.
+    match rpc.history(wallet) {
+        Ok(history) => effects.extend(relayed_swaps(&history, wallet, from, &signatures)),
+        Err(e) => eprintln!("{e}"),
+    }
+    if let Some(newest) = newest {
+        effects.sort_by_key(|e| Reverse(e.timestamp));
+        effects.truncate(newest);
+    }
 
     // Every (asset, swap minute) the audits will ask for, fetched a few at a time: one after another
     // a wallet with 40 swaps waited half a minute.

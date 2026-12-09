@@ -249,6 +249,7 @@ impl Audit {
         json!({
             "signature": e.signature,
             "wallet": e.wallet,
+            "relayer": e.relayer,
             "timestamp": e.timestamp,
             "gave": amounts(&e.gave),
             "got": amounts(&e.got),
@@ -262,7 +263,7 @@ impl Audit {
                 }
                 v
             }).collect::<Vec<_>>(),
-            "delivered_to": e.delivered_to,
+            "delivered": e.delivered.iter().map(|p| json!({"receiver": p.receiver, "mint": p.mint, "amount": p.amount})).collect::<Vec<_>>(),
             "rent_locked": payments(&e.rent_locked),
             "float_returned": payments(&e.float_returned),
             "stablecoins_at": 1.0,

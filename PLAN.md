@@ -247,6 +247,54 @@ reference, 36 token for token, 199 skipped. Two of the top fills checked by hand
 `4NXCr7XL` (149.87 USDC bought 2.19968 SOL, 68.13 USD per SOL against 59.3) and `5GDSaWuZ` (2.5% fee in USDC
 and a 7% worse token price).
 
+## Relayed swaps and proceeds paid onward (2026-12-09)
+
+Of the 760 sampled transactions 199 were skipped because the sender had no swap of its own. Read by hand
+(24 of them): two kinds.
+
+- **Relayed swap.** A relayer sends the transaction and pays the network fee, tips and account rent; the owner
+  of the funds co-signs. The RPC form of the transaction (`getTransaction`, json encoding,
+  `maxSupportedTransactionVersion` 1: version 1 transactions exist) lists the signers as the first
+  `numRequiredSignatures` account keys. A pool cannot sign, so the one co-signer with a swap is the owner.
+  `tx::signers`, `tx::relayed`, `rpc::Client::signers` (batches of 25). The audit is the owner's: `wallet` is the
+  owner, `relayer` the fee payer, network fee 0. `relayer` is set on every effect whose wallet is not the fee
+  payer (Coingecko's `tx_from_address` is sometimes the owner already).
+- **Arbitrage loop.** One signer, tokens only move between pools, the sender keeps a few cents. Nobody's swap;
+  stays `not_the_senders_swap`.
+
+Coingecko lists a wallet's trades by sender, so a wallet check on a relayed wallet found nothing. The check now
+also reads the wallet's newest 100 transactions from Helius (`rpc::Client::history`) and takes the swaps another
+account sent (`serve::relayed_swaps`); the newest 60 swaps in total are audited.
+
+That turned up a false alarm: a wallet sold 0.101106035 SOL for 6.058087 USDC and paid 5.931182 of it onward in
+the same transaction; read by its net change it had lost 98%. Rule: a send of the received token from the wallet
+to an account that sends no tokens, larger than the 5% cut limit, is proceeds paid onward. It is added back to
+`got` and listed in `delivered` (which replaces `delivered_to`).
+
+Not handled: a relayer's rent for the owner's temporary wrap account can end in the owner's wallet when the
+account closes (1,488,440 lamports in `2YRR4tv5`); it is not counted as proceeds.
+
+Expected values, worked outside the code from the fixture numbers (USD):
+
+| Fixture | gave | of which | got | cost_usd | cost_pct | after: gave, got, cost, pct | floor |
+|---|---|---|---|---|---|---|---|
+| `2YRR4tv5` (relayer `FHpcNS...`, owner `EFdZKp...`: 25.648606 USDC for 78,548.328612 tokens) | 25.648606 | swap input 25.353304, side payments 0.295302 (0.114605 USDC to `KfHbT5...`, 0.180697 USDC to the relayer) | 25.512514 | 0.136092 | 0.5306% | 25.648606, 25.285248, 0.363358, 1.4167% | 0.5306 |
+| `3Xvo78UZ` (relayer `AgmLJB...`, owner `EMk3KN...`: 16 USDC for 55,476.825234 tokens) | 16.000000 | swap input 15.68, side payment 0.32 USDC to `R4rNJH...` | 16.336272 | -0.336272 | -2.1017% | 16.0, 15.558709, 0.441291, 2.7581% | -2.1017 |
+| `vzBDrFV8` (owner `EFdZKp...`: 0.101106035 SOL for 6.058087 USDC, 5.931182 paid on to `5Zs2Gi...`) | 6.037902 | swap input 6.033849, side payment 0.004053 USDC to the relayer | 6.058087 | -0.020185 | -0.3343% | 6.053968, 6.058087, -0.004119, -0.0680% | -0.3343 |
+
+References: `2YRR4tv5` token 0.000324800211276386 before, 0.0003219068833103174 after (move 0.8908%);
+`3Xvo78UZ` 0.00029447020587026443 and 0.0002804542065958734 (4.7597%); `vzBDrFV8` SOL 59.67842281864169 and
+59.83733214269402. `5CLKgYQn` is the arbitrage loop: one signer, no swap.
+
+Result on the same 760 transactions, recounted outside the code and equal to `shortchange ledger`: 481 counted
+(454 in line, 27 off market), 360 wallets, 71,170.49 USD, median cost 1.3367%, cost 1.7374% of volume (side
+payments 0.3272%); 127 still skipped (arbitrage loops), 52 no reference, 43 unsteady, 37 token for token, 20
+one-sided. Relayed: 130 swaps, median 2.19%, cost 2.89% of volume, 14 off market. Sent by the wallet itself: 351
+swaps, median 0.92%, cost 1.29%, 13 off market. Relayers: `AgmLJBMD...` 93 swaps (fee to `R4rNJH...`),
+`FHpcNSe6...` 21 (takes a USDC fee itself in each, about its own SOL outlay, plus `KfHbT5...`). Costliest fill
+`5rHvzNXW` (17.0%, floor 14.7%): its route swapped 0.0013497 cbBTC for 0.00115664 of the bitcoin token
+`3NZ9JM...`, 14% under par, where other routes get 0.999. Wallet check on the relayed wallet: 60 swaps in 9.9 s.
+
 ## Slice 1: files
 `Cargo.toml` (edition 2024; `serde_json` with `float_roundtrip`, `ureq` 3 with `json`; nothing else unless
 needed), `src/lib.rs`, `src/tx.rs` (parsed transaction to W's effect: gave, got, network fee, tips, side

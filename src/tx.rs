@@ -60,14 +60,17 @@ pub struct Effect {
     pub tips: Vec<Payment>,
     pub side_payments: Vec<Payment>,
     pub token_side_payments: Vec<TokenPayment>,
-    /// Set when the proceeds never rested in the wallet but went straight on to this account.
-    pub delivered_to: Option<String>,
+    /// Proceeds the wallet paid onward in the same transaction, to an account that sent nothing in it
+    /// (a swap and a payment in one). They are in `got`: the swap got them, whoever holds them now.
+    pub delivered: Vec<TokenPayment>,
     /// SOL put into the wallet's own new token accounts. The wallet gets it back when it closes
     /// the account, so it is neither part of the trade nor a cost.
     pub rent_locked: Vec<Payment>,
     /// SOL sent to an account the wallet also paid a token fee in this transaction: a gas sponsor
     /// taking back what is left of the SOL it lent for the swap. Neither part of the trade nor a cost.
     pub float_returned: Vec<Payment>,
+    /// The account that sent the transaction and paid its network fee, when that is not the wallet.
+    pub relayer: Option<String>,
 }
 
 /// Coingecko and Helius send amounts both bare and as strings.
@@ -81,6 +84,24 @@ fn int(v: &Value) -> Option<i128> {
 
 fn lamports(v: &Value) -> i128 {
     int(v).unwrap_or(0)
+}
+
+/// The accounts that signed, read from an RPC `getTransaction` result in json encoding: the first
+/// `numRequiredSignatures` account keys, the sender first.
+pub fn signers(rpc: &Value) -> Vec<String> {
+    let message = &rpc["transaction"]["message"];
+    let count = message["header"]["numRequiredSignatures"].as_u64().unwrap_or(0) as usize;
+    message["accountKeys"].as_array().into_iter().flatten().take(count).filter_map(|k| k.as_str().map(str::to_string)).collect()
+}
+
+/// The swap of a transaction whose sender has none of its own: a relayer sent it and the owner of
+/// the funds co-signed. A pool cannot sign, so the one co-signer with a swap is that owner. `None`
+/// with no such co-signer (a route between pools, an arbitrage loop) or with more than one.
+pub fn relayed(tx: &Value, signers: &[String]) -> Option<Effect> {
+    let sender = tx["feePayer"].as_str();
+    let mut swaps = signers.iter().filter(|s| Some(s.as_str()) != sender).filter_map(|s| effect(tx, s));
+    let first = swaps.next()?;
+    swaps.next().is_none().then_some(first)
 }
 
 /// The wallet's effect in `tx` (the `transaction` object of a fixture), or `None` when the wallet
@@ -219,7 +240,9 @@ pub fn effect(tx: &Value, wallet: &str) -> Option<Effect> {
     }
 
     // A small cut of the proceeds sent on in the token received (a fee account paid in USDC, say).
+    // A larger send of that token to a sink is the wallet paying its proceeds onward: still proceeds.
     let mut token_side_payments: Vec<TokenPayment> = Vec::new();
+    let mut delivered: Vec<TokenPayment> = Vec::new();
     for (mint, raw, decimals) in changes.iter_mut().filter(|c| c.1 > 0) {
         let scale = 10f64.powi(*decimals as i32);
         for t in token_transfers {
@@ -231,6 +254,9 @@ pub fn effect(tx: &Value, wallet: &str) -> Option<Effect> {
             if cut as f64 <= (*raw + cut) as f64 * MAX_TOKEN_CUT {
                 *raw += cut;
                 token_side_payments.push(TokenPayment { receiver: receiver.to_string(), mint: mint.clone(), amount });
+            } else if !sends_tokens(receiver) {
+                *raw += cut;
+                delivered.push(TokenPayment { receiver: receiver.to_string(), mint: mint.clone(), amount });
             }
         }
     }
@@ -271,7 +297,6 @@ pub fn effect(tx: &Value, wallet: &str) -> Option<Effect> {
     // Proceeds that never rested in the wallet: a token it received in the route and sent on, whole,
     // to an account that sends nothing in this transaction. Smaller sends of that token to other such
     // accounts are cuts of the proceeds.
-    let mut delivered_to = None;
     if got.is_empty() {
         let mut sent: Vec<(&str, &str, f64)> = Vec::new();
         for t in token_transfers {
@@ -292,7 +317,7 @@ pub fn effect(tx: &Value, wallet: &str) -> Option<Effect> {
             token_side_payments.push(TokenPayment { receiver: receiver.to_string(), mint: mint.to_string(), amount: *amount });
         }
         got.push(Amount { mint: largest.0.to_string(), amount: total });
-        delivered_to = Some(largest.1.to_string());
+        delivered.push(TokenPayment { receiver: largest.1.to_string(), mint: largest.0.to_string(), amount: largest.2 });
     }
     if gave.is_empty() {
         return None;
@@ -307,8 +332,9 @@ pub fn effect(tx: &Value, wallet: &str) -> Option<Effect> {
         tips,
         side_payments,
         token_side_payments,
-        delivered_to,
+        delivered,
         rent_locked,
         float_returned,
+        relayer: tx["feePayer"].as_str().filter(|payer| *payer != wallet).map(str::to_string),
     })
 }

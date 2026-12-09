@@ -143,12 +143,15 @@ pub fn aggregate(records: &[Value], min_wallets: usize) -> Value {
     json!({"totals": Value::Object(stats(&counted)), "routers": routers, "fee_accounts": fee_accounts})
 }
 
-/// What the file holds: its lines, how many could be judged, and the first and last swap in it.
+/// What the file holds: its lines, how many could be judged (and how many of those a relayer sent
+/// for the owner of the funds), and the first and last swap in it.
 pub fn sample(records: &[Value]) -> Value {
     let timestamps = || records.iter().filter_map(|r| r["timestamp"].as_i64());
+    let counted = || records.iter().filter(|r| r["verdict"] == "in_line" || r["verdict"] == "off_market");
     json!({
         "lines": records.len(),
-        "counted": records.iter().filter(|r| r["verdict"] == "in_line" || r["verdict"] == "off_market").count(),
+        "counted": counted().count(),
+        "relayed": counted().filter(|r| r["relayer"].is_string()).count(),
         "unsteady_market": records.iter().filter(|r| r["verdict"] == "unsteady_market").count(),
         "skipped": records.iter().filter(|r| r["skipped"].is_string()).count(),
         "no_reference": records.iter().filter(|r| r["verdict"] == "no_reference").count(),

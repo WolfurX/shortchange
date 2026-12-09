@@ -125,6 +125,14 @@ fn audit_picks(cg: &cg::Client, rpc: &rpc::Client, picks: &[Pick], ledger: &Path
     let parsed = rpc.parsed(&signatures)?;
     let by_signature: HashMap<&str, &Value> = parsed.iter().filter_map(|t| Some((t["signature"].as_str()?, t))).collect();
 
+    // A sender with no swap of its own may have relayed someone else's: ask the node who else signed.
+    let no_swap: Vec<String> = picks
+        .iter()
+        .filter(|p| by_signature.get(p.signature.as_str()).is_some_and(|t| t["transactionError"].is_null() && tx::effect(t, &p.wallet).is_none()))
+        .map(|p| p.signature.clone())
+        .collect();
+    let signers = if no_swap.is_empty() { HashMap::new() } else { rpc.signers(&no_swap)? };
+
     // Candles by (mint, swap minute start): the same token is often swapped twice in a minute.
     let cache: RefCell<HashMap<(String, i64), Vec<Candle>>> = RefCell::new(HashMap::new());
     let fetch = |mint: &str, start: i64| -> Vec<Candle> {
@@ -148,7 +156,7 @@ fn audit_picks(cg: &cg::Client, rpc: &rpc::Client, picks: &[Pick], ledger: &Path
         fs::create_dir_all(dir).map_err(|e| format!("{}: {e}", dir.display()))?;
     }
     let mut file = OpenOptions::new().create(true).append(true).open(ledger).map_err(|e| format!("{}: {e}", ledger.display()))?;
-    let (mut audited, mut with_costs, mut skipped) = (0, 0, 0);
+    let (mut audited, mut with_costs, mut relayed, mut skipped) = (0, 0, 0, 0);
     for pick in picks {
         // A skipped swap is written down with its reason, so the next run does not pick it again
         // and the ledger can say how much of the sample it could not judge.
@@ -156,7 +164,7 @@ fn audit_picks(cg: &cg::Client, rpc: &rpc::Client, picks: &[Pick], ledger: &Path
         let effect = match transaction {
             None => Err("not_returned"),
             Some(t) if !t["transactionError"].is_null() => Err("failed"),
-            Some(t) => tx::effect(t, &pick.wallet).ok_or("not_the_senders_swap"),
+            Some(t) => tx::effect(t, &pick.wallet).or_else(|| tx::relayed(t, signers.get(&pick.signature)?)).ok_or("not_the_senders_swap"),
         };
         let (Some(transaction), Ok(effect)) = (transaction, &effect) else {
             let line = serde_json::json!({"signature": pick.signature, "wallet": pick.wallet, "pool": pick.pool, "skipped": effect.err(), "sampled_at": pick.sampled_at});
@@ -181,8 +189,9 @@ fn audit_picks(cg: &cg::Client, rpc: &rpc::Client, picks: &[Pick], ledger: &Path
         writeln!(file, "{line}").map_err(|e| format!("{}: {e}", ledger.display()))?;
         audited += 1;
         with_costs += audit.costs.is_some() as u32;
+        relayed += effect.relayer.is_some() as u32;
     }
-    Ok(format!("{} swaps picked, {audited} audited, {with_costs} with costs, {skipped} skipped, appended to {}", picks.len(), ledger.display()))
+    Ok(format!("{} swaps picked, {audited} audited ({relayed} sent by a relayer), {with_costs} with costs, {skipped} skipped, appended to {}", picks.len(), ledger.display()))
 }
 
 #[cfg(test)]

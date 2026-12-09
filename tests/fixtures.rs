@@ -17,7 +17,11 @@ fn load(name: &str) -> Value {
 fn run(name: &str) -> (Effect, Audit) {
     let fixture = load(name);
     let wallet = fixture["wallet"].as_str().unwrap();
-    let effect = tx::effect(&fixture["transaction"], wallet).expect("the wallet's swap");
+    // A fixture with the RPC form of the transaction is a relayed swap: the sender has none of its own.
+    let effect = match fixture.get("rpc_transaction") {
+        Some(rpc) => tx::relayed(&fixture["transaction"], &tx::signers(rpc)).expect("the co-signer's swap"),
+        None => tx::effect(&fixture["transaction"], wallet).expect("the wallet's swap"),
+    };
     let tokens = &fixture["coingecko_minute_candles"];
     let sol = audit::candles(&fixture["sol_reference"]["candles"]);
     let audit = audit::audit(&effect, |mint| audit::candles(&tokens[mint]), &sol);
@@ -113,7 +117,8 @@ fn token_for_usdc_delivered_to_another_wallet() {
     let (effect, audit) = check("47v1fjqx", [248.966601, 0.0, 0.0, 0.0, 245.336647, 3.629954, 1.4580]);
     assert_eq!(effect.got.len(), 1);
     assert_eq!(effect.got[0].mint, "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v");
-    assert!(effect.delivered_to.as_deref().is_some_and(|r| r.starts_with("DDTQ6hC2")));
+    assert_eq!(effect.delivered.len(), 1);
+    assert!(effect.delivered[0].receiver.starts_with("DDTQ6hC2"));
     assert!(effect.side_payments.is_empty() && effect.rent_locked.is_empty());
     let c = audit.costs.as_ref().unwrap();
     close(c.after.as_ref().unwrap().cost_usd, -1.866470, "cost after");
@@ -232,6 +237,107 @@ fn fewer_than_two_asset_changes_is_not_the_swap() {
     assert!(tx::effect(&fixture["transaction"], "11111111111111111111111111111111").is_none());
 }
 
+const USDC: &str = "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v";
+
+/// The after side of a swap with no SOL in it, so with the token's reference only: gave, got,
+/// cost_after_usd, cost_after_pct, floor_pct, then the token's after-reference close.
+fn check_after(audit: &Audit, e: [f64; 5], token_close: f64) {
+    let c = audit.costs.as_ref().expect("costs");
+    let a = c.after.as_ref().expect("an after side");
+    close(a.gave_usd, e[0], "gave after");
+    close(a.got_usd, e[1], "got after");
+    close(a.cost_usd, e[2], "cost_after_usd");
+    close(a.cost_pct, e[3], "cost_after_pct");
+    close(c.floor_pct.unwrap(), e[4], "floor_pct");
+    assert_eq!(audit.after_references.len(), 1);
+    assert!((audit.after_references[0].close - token_close).abs() < 1e-15);
+    assert_eq!(audit.verdict(), "in_line");
+}
+
+/// A relayer sent the transaction and paid its network fee, the account creations and a tip; the
+/// owner of the funds co-signed. The swap is the owner's. Both fees came out of the owner's USDC, one
+/// of them to the relayer itself. Signers read off the RPC form of the transaction by hand.
+#[test]
+fn relayed_swap_is_the_co_signers() {
+    let fixture = load("2YRR4tv5");
+    let sender = "FHpcNSe6tb2n15bAdq4BkeYWGyZKFD7yLYrH92ng7wCT";
+    let owner = "EFdZKp6TLdqxeiq8fS2ACo4k5RKT58TnUjJd2E4WLGWp";
+    assert_eq!(fixture["wallet"], sender);
+    assert!(tx::effect(&fixture["transaction"], sender).is_none());
+    assert_eq!(tx::signers(&fixture["rpc_transaction"]), [sender, owner]);
+
+    let (effect, audit) = check("2YRR4tv5", [25.648606, 0.0, 0.0, 0.295302, 25.512514, 0.136092, 0.5306]);
+    assert_eq!(effect.wallet, owner);
+    assert_eq!(effect.relayer.as_deref(), Some(sender));
+    assert_eq!(effect.fee_lamports, 0);
+    assert!(effect.tips.is_empty() && effect.side_payments.is_empty() && effect.rent_locked.is_empty());
+    assert_eq!(effect.gave.len(), 1);
+    assert_eq!(effect.gave[0].mint, USDC);
+    close(effect.gave[0].amount, 25.353304, "swap input");
+    close(effect.got[0].amount, 78548.328612, "proceeds");
+    let fees: Vec<(&str, f64)> = effect.token_side_payments.iter().map(|p| (p.receiver.as_str(), p.amount)).collect();
+    assert_eq!(fees, [("KfHbT5Jrr5SV3CDkQVCLiSNWyVv5DmuVaCzbAHrzMFQ", 0.114605), (sender, 0.180697)]);
+    assert_eq!(audit.age_s, Some(60));
+    assert!((audit.reference_move_pct().unwrap() - 0.8908).abs() <= 0.001);
+    check_after(&audit, [25.648606, 25.285248, 0.363358, 1.4167, 0.5306], 0.0003219068833103174);
+    let json = audit.to_json();
+    assert_eq!(json["wallet"], owner);
+    assert_eq!(json["relayer"], sender);
+}
+
+/// A second relayer: one 2% fee from the owner's USDC, and the route runs through an account that
+/// both receives and sends, so only the fee is a side payment.
+#[test]
+fn relayed_swap_with_one_fee() {
+    let (effect, audit) = check("3Xvo78UZ", [16.0, 0.0, 0.0, 0.32, 16.336272, -0.336272, -2.1017]);
+    assert_eq!(effect.wallet, "EMk3KNzA7976HfUVs6VhZ1aedWMpxCm9ZTid3DwDJGuU");
+    assert_eq!(effect.relayer.as_deref(), Some("AgmLJBMDCqWynYnQiPCuj9ewsNNsBJXyzoUhD9LJzN51"));
+    close(effect.gave[0].amount, 15.68, "swap input");
+    close(effect.got[0].amount, 55476.825234, "proceeds");
+    assert_eq!(effect.token_side_payments.len(), 1);
+    assert_eq!(effect.token_side_payments[0].receiver, "R4rNJHaffSUotNmqSKNEfDcJE8A7zJUkaoM5Jkd7cYX");
+    assert!((audit.reference_move_pct().unwrap() - 4.7597).abs() <= 0.001);
+    check_after(&audit, [16.0, 15.558709, 0.441291, 2.7581, -2.1017], 0.0002804542065958734);
+}
+
+/// One signer, and the tokens only moved between pools: an arbitrage loop, nobody's swap.
+#[test]
+fn single_signer_route_between_pools_is_nobodys_swap() {
+    let fixture = load("5CLKgYQn");
+    let signers = tx::signers(&fixture["rpc_transaction"]);
+    assert_eq!(signers, ["HYe4vSaEGqQKnDrxWDrk3o5H2gznv7qtij5G6NNG8WHd"]);
+    assert!(tx::effect(&fixture["transaction"], &signers[0]).is_none());
+    assert!(tx::relayed(&fixture["transaction"], &signers).is_none());
+}
+
+/// Swap and pay: 0.101106035 SOL sold for 6.058087 USDC, of which 5.931182 went straight on to another
+/// account and 0.004053 to the relayer as its fee. The swap got all 6.058087; what the wallet then
+/// paid away is not a cost of the swap. Read without the onward payment this was a 98% loss.
+#[test]
+fn proceeds_paid_onward_are_still_proceeds() {
+    let (effect, audit) = check("vzBDrFV8", [6.037902, 0.0, 0.0, 0.004053, 6.058087, -0.020185, -0.3343]);
+    assert_eq!(effect.relayer.as_deref(), Some("FHpcNSe6tb2n15bAdq4BkeYWGyZKFD7yLYrH92ng7wCT"));
+    close(effect.gave[0].amount, 0.101106035, "swap input");
+    assert_eq!(effect.gave[0].mint, SOL);
+    close(effect.got[0].amount, 6.058087, "gross proceeds");
+    assert_eq!(effect.got[0].mint, USDC);
+    let delivered: Vec<(&str, f64)> = effect.delivered.iter().map(|p| (p.receiver.as_str(), p.amount)).collect();
+    assert_eq!(delivered, [("5Zs2Gi9kKvMzzRxmXc5TPEhGBhon2TdMMRAqRx26B4aC", 5.931182)]);
+    assert_eq!(effect.token_side_payments.len(), 1);
+    assert_eq!(effect.token_side_payments[0].amount, 0.004053);
+    assert!(effect.rent_locked.is_empty() && effect.side_payments.is_empty());
+    check_after(&audit, [6.053968, 6.058087, -0.004119, -0.0680, -0.3343], 59.83733214269402);
+    assert_eq!(audit.to_json()["delivered"][0]["amount"], 5.931182);
+}
+
+/// A wallet that sent its own swap has no relayer.
+#[test]
+fn own_swap_has_no_relayer() {
+    let (effect, audit) = run("2kyuWhpu");
+    assert_eq!(effect.relayer, None);
+    assert!(audit.to_json()["relayer"].is_null());
+}
+
 /// gave (after), got (after), cost_after_usd, cost_after_pct, floor_pct, verdict, SOL after-reference,
 /// token after-reference: worked by hand in PLAN.md.
 const AFTER: [(&str, [f64; 7], &str); 8] = [
@@ -288,8 +394,7 @@ fn after_references_and_floor() {
 fn without_after_rows_it_is_one_sided() {
     for (name, ..) in AFTER {
         let fixture = load(name);
-        let wallet = fixture["wallet"].as_str().unwrap();
-        let effect = tx::effect(&fixture["transaction"], wallet).unwrap();
+        let (effect, _) = run(name);
         let start = audit::minute_start(effect.timestamp);
         let upto = |rows: &Value| audit::candles(rows).into_iter().filter(|c| c.ts <= start).collect::<Vec<_>>();
         let tokens = &fixture["coingecko_minute_candles"];
