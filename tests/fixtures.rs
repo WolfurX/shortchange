@@ -372,7 +372,7 @@ fn own_swap_has_no_relayer() {
 
 /// gave (after), got (after), cost_after_usd, cost_after_pct, floor_pct, verdict, SOL after-reference,
 /// token after-reference: worked by hand in PLAN.md.
-const AFTER: [(&str, [f64; 7], &str); 9] = [
+const AFTER: [(&str, [f64; 7], &str); 10] = [
     ("2kyuWhpu", [50.210713, 51.941672, -1.730959, -3.4474, -3.4474, 61.47735020576691, 0.05915394731878091], "in_line"),
     ("5qn9rjGa", [15.343096, 14.805373, 0.537723, 3.5047, 1.4457, 61.36771983642207, 0.00043041814136886], "in_line"),
     ("28ks6t9a", [62.356199, 69.820886, -7.464688, -11.9710, -11.9710, 62.287371196771616, 0.000010496824709655098], "unsteady_market"),
@@ -382,6 +382,7 @@ const AFTER: [(&str, [f64; 7], &str); 9] = [
     ("5dFWZkra", [35.441865, 35.029942, 0.411923, 1.1622, 1.0388, 59.29692963128877, 0.018877776525755077], "in_line"),
     ("3ouzzq92", [372.080087, 365.292826, 6.787261, 1.8241, 1.8241, 59.4284018373787, 0.0004148775225470723], "in_line"),
     ("qiJibTZr", [28860.317157, 18040.589363, 10819.727793, 37.4900, 37.4900, 73.8180775, 0.9528249207602504], "off_market"),
+    ("2YkEho1N", [370.204572, 366.132760, 4.071812, 1.0999, 1.0999, 59.96158256591424, 0.0005376135878365141], "in_line"),
 ];
 
 /// How far the token's reference moved from the candle before the swap minute to the one after, in
@@ -474,4 +475,20 @@ fn a_fill_far_above_the_market_on_both_sides_is_not_judged() {
     assert_eq!(run("2kyuWhpu").1.verdict(), "in_line");
     // A reference that moved comes first: that record says why it is not judged.
     assert_eq!(run("28ks6t9a").1.verdict(), "unsteady_market");
+}
+
+/// `2YkEho1N`: 688,562 tokens sold on PumpSwap for 6.106122357 SOL, and in the same transaction the
+/// wallet sent 6.038942678 SOL of it (98.9%) on to another account. That is the seller moving the
+/// proceeds, not a fee: no fee takes most of what a swap pays. Counted as a side payment it read as
+/// a fill 50% short. By hand: gave 688,562 x 0.0005384538751249372 + 0.000405 SOL of network fee
+/// = 370.783151, got 6.106122357 x 59.93615341438133 = 365.977486.
+#[test]
+fn sol_proceeds_sent_on_by_the_seller_are_not_a_fee() {
+    let (effect, audit) = check("2YkEho1N", [370.783151, 0.024274, 0.0, 0.0, 365.977486, 4.805665, 1.2961]);
+    assert!(effect.side_payments.is_empty(), "{:?}", effect.side_payments.iter().map(|p| p.lamports).collect::<Vec<_>>());
+    close(effect.got[0].amount, 6.106122357, "gross proceeds");
+    assert_eq!(effect.got[0].mint, SOL);
+    let delivered: Vec<(&str, &str, f64)> = effect.delivered.iter().map(|p| (p.receiver.as_str(), p.mint.as_str(), p.amount)).collect();
+    assert_eq!(delivered, [("Dz7pWtBrWLQ8hJ46tSFSfjAJr6CSAXXzvd8ouDz4S9n", SOL, 6.038942678)]);
+    assert_eq!(audit.verdict(), "in_line");
 }

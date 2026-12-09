@@ -44,6 +44,9 @@ const MAX_TOKEN_CUT: f64 = 0.05;
 /// More SOL than this left behind in a wrap account is not rent (a token account's rent is about
 /// 0.002 SOL), so it is left in the trade.
 const MAX_RENT: i128 = 5_000_000;
+/// A send of SOL above this share of the SOL the swap paid the wallet is the wallet moving its
+/// proceeds, not a fee. Tips and fees on small swaps can run to tens of percent, so the line is high.
+const MAX_SOL_CUT: f64 = 0.5;
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct Effect {
@@ -200,7 +203,11 @@ pub fn effect(tx: &Value, wallet: &str) -> Option<Effect> {
     // by a third party.
     let sol_arrived = wrapped_out < 0 || parties.iter().any(|(party, _, back)| *back > 0 && !own_token_accounts.contains(&party.as_str()));
 
+    // SOL that reached the wallet as proceeds: wrapped SOL it received, and SOL third parties sent it.
+    let sol_proceeds = (-wrapped_out).max(0) + parties.iter().filter(|(party, _, _)| !own_token_accounts.contains(&party.as_str())).map(|p| p.2).sum::<i128>();
+
     let (mut tips, mut side_payments, mut rent_locked, mut float_returned): (Vec<Payment>, Vec<Payment>, Vec<Payment>, Vec<Payment>) = Default::default();
+    let mut delivered: Vec<TokenPayment> = Vec::new();
     for (receiver, out, back) in parties {
         if out == 0 {
             continue;
@@ -219,6 +226,12 @@ pub fn effect(tx: &Value, wallet: &str) -> Option<Effect> {
             // SOL to a counterparty is the trade and stays in. A sink that is also paid a token fee
             // here is a gas sponsor getting its float back; any other sink took a side payment.
             sol += out;
+            if sol_proceeds > 0 && out as f64 > sol_proceeds as f64 * MAX_SOL_CUT {
+                // More than half of the SOL the swap paid, sent on to an account that takes no part
+                // in it: the seller moving the proceeds. No fee takes most of what a swap pays.
+                delivered.push(TokenPayment { receiver, mint: SOL.to_string(), amount: out as f64 / 1e9 });
+                continue;
+            }
             let list = if paid_in_tokens(&receiver) { &mut float_returned } else { &mut side_payments };
             list.push(Payment { receiver, lamports: out as u64 });
         }
@@ -228,7 +241,6 @@ pub fn effect(tx: &Value, wallet: &str) -> Option<Effect> {
     // through. Anything the wallet is short of beyond that stayed in the account as rent; a closed
     // account has already paid it back.
     let rent = -sol - wrapped_out;
-    let mut delivered: Vec<TokenPayment> = Vec::new();
     if let Some(account) = own_token_accounts.iter().find(|a| holds_wrapped(a))
         && rent > 0
     {

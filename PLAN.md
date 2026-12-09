@@ -350,6 +350,15 @@ price with steady candles). Rule: `max(cost_pct, cost_after_pct) <= -10` is verd
 Six records between -3% and -10% on both sides stay judged. The mirror case (a transaction that holds more than a
 swap and so reads as far off the market) is not caught by a rule; the evidence lists every receiver so a reader sees it.
 
+## SOL proceeds the seller sends on (2026-12-09)
+The largest flag of the re-audited ledger, `2YkEho1N` (50% short, 366.76 USD), was false: the wallet sold for
+6.106122357 SOL and sent 6.038942678 SOL of it to another account in the same transaction, read as a side payment.
+Rule: a SOL send to an account outside the swap that exceeds half of the SOL the swap paid the wallet (wrapped SOL
+received plus SOL from third parties) is proceeds paid onward, listed in `delivered`. The line is at half, not at the
+5% used for tokens, because tips and fees on small swaps run to tens of percent of the SOL leg (measured on the ledger:
+22 sends between 5% and 50%, all under 1 USD; only this one above 50% with real money). By hand: gave 370.783151,
+got 365.977486, cost 4.805665 (1.2961%); after 370.204572 / 366.132760 / 4.071812 (1.0999%).
+
 ## Slice 1: files
 `Cargo.toml` (edition 2024; `serde_json` with `float_roundtrip`, `ureq` 3 with `json`; nothing else unless
 needed), `src/lib.rs`, `src/tx.rs` (parsed transaction to W's effect: gave, got, network fee, tips, side

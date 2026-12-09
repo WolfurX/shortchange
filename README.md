@@ -63,7 +63,7 @@ shortchange ledger                         the ledger's totals as JSON
 shortchange reaudit --from OLD.jsonl       audit an older ledger again after a rule change
 shortchange fingerprint [--bytes N]        lines, bytes and SHA-256 of the ledger, to check a memo against
 shortchange anchor                         send today's fingerprint as a memo (needs SHORTCHANGE_KEYPAIR)
-cargo test                                 54 tests, no network
+cargo test                                 55 tests, no network
 ```
 
 ## For other agents (MCP)
