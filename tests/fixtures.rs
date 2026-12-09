@@ -453,3 +453,25 @@ fn payments_carry_usd_when_there_are_costs() {
     let (_, audit) = run("5qn9rjGa");
     close(audit.to_json()["tips"][0]["usd"].as_f64().unwrap(), 0.000257, "tip usd");
 }
+
+/// `2VsDfzNK`: 243.899883 USDC and 0.05000153 SOL left the wallet, 9,919,009.042656 of a token came
+/// back that Coingecko prices at 0.00022597 before and 0.00022574 after: 2,241.43 USD for at most
+/// 246.91, more than 800% above the market on both sides. No market fill does that; the token is a
+/// receipt minted for a deposit and its reference is not the price it was issued at. Such a
+/// transaction gets no verdict on the price and stays out of the ledger's totals.
+#[test]
+fn a_fill_far_above_the_market_on_both_sides_is_not_judged() {
+    let (_, audit) = run("2VsDfzNK");
+    let costs = audit.costs.as_ref().expect("costs");
+    assert!((costs.got_usd - 2241.427208).abs() <= 0.01, "got {}", costs.got_usd);
+    assert!(costs.gave_usd <= 246.905098 + 0.0001, "gave {}", costs.gave_usd);
+    assert!(costs.cost_pct < -800.0, "before {}", costs.cost_pct);
+    assert!(costs.after.as_ref().unwrap().cost_pct < -800.0);
+    assert_eq!(audit.verdict(), "above_market");
+    assert_eq!(audit.to_json()["verdict"], "above_market");
+    // Better than the market on one side only, or by less than 10% on both, is still a fill.
+    assert_eq!(run("3Xvo78UZ").1.verdict(), "in_line");
+    assert_eq!(run("2kyuWhpu").1.verdict(), "in_line");
+    // A reference that moved comes first: that record says why it is not judged.
+    assert_eq!(run("28ks6t9a").1.verdict(), "unsteady_market");
+}

@@ -9,7 +9,7 @@ Group=shortchange
 # COINGECKO_API_KEY, HELIUS_API_KEY, SHORTCHANGE_ORIGIN_KEY, SHORTCHANGE_KEYPAIR; root:root 0600.
 EnvironmentFile=/etc/shortchange/env
 WorkingDirectory=/var/lib/shortchange
-ExecStart=/opt/shortchange/shortchange serve --bind 0.0.0.0 --port 8081 --ledger /var/lib/shortchange/ledger.jsonl --sample-every 20
+ExecStart=/opt/shortchange/shortchange serve --bind 0.0.0.0 --port 8880 --ledger /var/lib/shortchange/ledger.jsonl --sample-every 20
 Restart=on-failure
 RestartSec=10
 StateDirectory=shortchange

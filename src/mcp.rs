@@ -18,7 +18,7 @@ pub fn tools() -> Value {
         {
             "name": "audit_swap",
             "title": "Audit one swap",
-            "description": "Audit one Solana swap transaction after it landed. Returns what the owner of the funds gave (input, network fee, tips, side payments with their receivers) and got, both valued in USD at the Coingecko minute candle before the swap and again at the one after, the cost in USD and percent, the reference prices used, the router program, and a verdict: in_line, off_market (3% or more under the market on both sides), unsteady_market, one_sided, no_reference or token_for_token. For off_market the field claim holds the evidence as plain text.",
+            "description": "Audit one Solana swap transaction after it landed. Returns what the owner of the funds gave (input, network fee, tips, side payments with their receivers) and got, both valued in USD at the Coingecko minute candle before the swap and again at the one after, the cost in USD and percent, the reference prices used, the router program, and a verdict: in_line, off_market (3% or more under the market on both sides), unsteady_market (the reference moved more than 10% around the swap), above_market (10% or more above the market on both sides: more than a swap is in the transaction, or the reference is not the price it traded at), one_sided, no_reference or token_for_token. Only in_line and off_market are judgments on the fill. For off_market the field claim holds the evidence as plain text.",
             "inputSchema": {"type": "object", "properties": {"signature": {"type": "string", "description": "The transaction signature, base58."}}, "required": ["signature"], "additionalProperties": false}
         },
         {

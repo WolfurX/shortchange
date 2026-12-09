@@ -181,7 +181,7 @@ summary:active{background:var(--line)}
     <summary>How this is measured</summary>
     <p>Amounts come from the transaction itself: the wallet's balance changes on Solana. Everything it gave up counts (the input, the network fee, tips and side payments to third parties, in SOL or in a token), and everything it received. When a relayer sent the transaction, the swap is read from the co-signer whose funds moved, and the relayer's network fee is not that wallet's cost.</p>
     <p>Both sides are valued in USD at the reference: the close of the Coingecko minute candle before the swap, with SOL priced from the busiest SOL/USDC pool and USDC and USDT at 1.00. The cost is gave less got. With no candle in the 3 minutes before the swap there is no verdict.</p>
-    <p>A fast token can move more than the cost within a minute. So each swap is priced again at the first candle after it, and the floor is the smaller of the two costs. A fill is called far off market only when its floor is 3% or more. When the reference itself moved more than 10% between the two candles, the fill is not judged and stays out of the ledger.</p>
+    <p>A fast token can move more than the cost within a minute. So each swap is priced again at the first candle after it, and the floor is the smaller of the two costs. A fill is called far off market only when its floor is 3% or more. When the reference itself moved more than 10% between the two candles, the fill is not judged and stays out of the ledger. The same goes for a transaction that came back 10% or more above the market on both sides: it holds more than a swap, or the reference is not the price it traded at.</p>
     <p>The ledger samples recent swaps from Coingecko's trending Solana pools. It groups them by who routed them and by the accounts that received side payments from 3 or more wallets. A swap sent by a named app's relayer is filed under the app; every other swap under its router program, the first program in the transaction that is not a system, token or assertion program.</p>
     <h3>Limits</h3>
     <ul>
@@ -337,6 +337,7 @@ summary:active{background:var(--line)}
       off_market: 'Verdict: far off market. The floor is 3% or more.',
       in_line: 'Verdict: in line with the market. The floor is under 3%.',
       one_sided: 'No verdict: there is no candle after the swap yet, so no floor.',
+      above_market: 'No verdict: it came back 10% or more above the market on both sides, which no market fill does. More than a swap is in this transaction, or the reference is not the price it traded at.',
       unsteady_market: `No verdict: the reference moved ${ok(a.reference_move_pct) ? pct(a.reference_move_pct) : 'more than 10%'} from the minute before the swap to the minute after, too far to judge the fill.`,
       token_for_token: 'No verdict: token for token, with no SOL or dollar side to measure against.',
     }[a.verdict] || 'No verdict: without a reference there are no costs.'}</p>`;
@@ -357,7 +358,7 @@ summary:active{background:var(--line)}
     let what = `${sides(a.gave) || 'nothing'} for ${sides(a.got) || 'nothing'}`;
     if (a.router && (named(a.router.name) || a.router.program)) what += ` through <span dir="auto" translate="no">${esc(named(a.router.name) || clip(a.router.program))}</span>`;
     let fig = '<span>not priced</span>', strip = '', flag = '';
-    if (a.verdict === 'unsteady_market') fig = '<span>not judged</span>';
+    if (a.verdict === 'unsteady_market' || a.verdict === 'above_market') fig = '<span>not judged</span>';
     else if (c) {
       const open = ok(c.gave_usd) && c.gave_usd > 0 ? ((c.network_fee_usd + c.tips_usd + c.side_payments_usd) / c.gave_usd) * 100 : 0;
       fig = `<span>${short(c.cost_usd)}</span><span>${pct(Math.abs(c.cost_pct))}</span>`;
@@ -424,7 +425,7 @@ summary:active{background:var(--line)}
     $('view').innerHTML = h;
 
     if (ok(s.lines)) {
-      $('held').textContent = `The ledger holds ${count(s.lines, 'sampled transaction', 'sampled transactions')}: ${intF.format(s.counted || 0)} judged (${intF.format(s.relayed || 0)} of them sent by a relayer), ${intF.format(s.unsteady_market || 0)} in a market that moved too far, ${intF.format(s.no_reference || 0)} without a reference, ${intF.format(s.skipped || 0)} skipped.`;
+      $('held').textContent = `The ledger holds ${count(s.lines, 'sampled transaction', 'sampled transactions')}: ${intF.format(s.counted || 0)} judged (${intF.format(s.relayed || 0)} of them sent by a relayer), ${intF.format(s.unsteady_market || 0)} in a market that moved too far, ${intF.format(s.above_market || 0)} that came back far above the market, ${intF.format(s.no_reference || 0)} without a reference, ${intF.format(s.skipped || 0)} skipped.`;
     }
   }
 

@@ -62,6 +62,11 @@ pub struct Reference {
 /// A swap that costs this much or more against both the minute before and the minute after is far off market.
 pub const OFF_MARKET_PCT: f64 = 3.0;
 
+/// No market fill comes back this far above the market on both sides. A transaction that does holds
+/// more than a swap (a deposit from elsewhere, a receipt token minted for a deposit), or the
+/// reference is not the price it traded at: no verdict, and it stays out of the ledger.
+pub const ABOVE_MARKET_PCT: f64 = 10.0;
+
 /// A reference that moved more than this from the candle before the swap minute to the one after
 /// says too little about the price at the swap: no verdict, and the swap stays out of the ledger.
 pub const STEADY_PCT: f64 = 10.0;
@@ -211,7 +216,7 @@ impl Audit {
     }
 
     /// `token_for_token` (not priced in v1), `no_reference`, `one_sided` (before only), `unsteady_market`,
-    /// `off_market` or `in_line`.
+    /// `above_market`, `off_market` or `in_line`.
     pub fn verdict(&self) -> &'static str {
         let e = &self.effect;
         if !e.gave.iter().chain(&e.got).any(|a| a.mint == SOL || a.mint == USDC || a.mint == USDT) {
@@ -221,6 +226,7 @@ impl Audit {
             None => "no_reference",
             Some(None) => "one_sided",
             Some(Some(_)) if self.reference_move_pct().is_some_and(|m| m > STEADY_PCT) => "unsteady_market",
+            Some(Some(_)) if self.costs.as_ref().is_some_and(|c| c.after.as_ref().is_some_and(|a| c.cost_pct.max(a.cost_pct) <= -ABOVE_MARKET_PCT)) => "above_market",
             Some(Some(floor)) if floor >= OFF_MARKET_PCT => "off_market",
             Some(Some(_)) => "in_line",
         }

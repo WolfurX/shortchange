@@ -231,6 +231,7 @@ pub fn sample(records: &[Value]) -> Value {
         "counted": counted().count(),
         "relayed": counted().filter(|r| r["relayer"].is_string()).count(),
         "unsteady_market": records.iter().filter(|r| r["verdict"] == "unsteady_market").count(),
+        "above_market": records.iter().filter(|r| r["verdict"] == "above_market").count(),
         "skipped": records.iter().filter(|r| r["skipped"].is_string()).count(),
         "no_reference": records.iter().filter(|r| r["verdict"] == "no_reference").count(),
         "first_swap_ts": timestamps().min(),

@@ -63,7 +63,7 @@ shortchange ledger                         the ledger's totals as JSON
 shortchange reaudit --from OLD.jsonl       audit an older ledger again after a rule change
 shortchange fingerprint [--bytes N]        lines, bytes and SHA-256 of the ledger, to check a memo against
 shortchange anchor                         send today's fingerprint as a memo (needs SHORTCHANGE_KEYPAIR)
-cargo test                                 53 tests, no network
+cargo test                                 54 tests, no network
 ```
 
 ## For other agents (MCP)
@@ -126,6 +126,9 @@ indexed is missing from the rows, so amounts always come from the transaction.
   most 3 minutes old. Reference after: the first candle after it, within 3 minutes. USDC and USDT are
   taken at 1.00. With no candle in range there is no verdict.
 - When a reference moved more than 10% between the two candles, the fill is not judged.
+- A transaction that came back 10% or more above the market on both sides is not judged either: it
+  holds more than a swap (a deposit from elsewhere, a receipt token minted for a deposit), or the
+  reference is not the price it traded at.
 - Token for token swaps with no SOL or dollar side are not judged.
 - On a token with a single pool, a swap's own lasting price impact shows up as the price after it,
   so the fill reads as in line.
