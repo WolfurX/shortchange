@@ -1,9 +1,11 @@
-//! The site: one page that shows the ledger or a wallet's audit, and the two JSON routes it reads.
+//! The site: one page that shows the ledger, a wallet's audit or one swap's, the JSON routes it reads,
+//! and the MCP endpoint that offers the same audits to other agents.
 
 use std::{
     cmp::Reverse,
     collections::HashMap,
     env,
+    io::Read,
     path::Path,
     sync::{
         Arc, Mutex,
@@ -17,10 +19,12 @@ use serde_json::{Value, json};
 
 use crate::{
     audit::{self, Audit, Candle},
-    cg, claim, ledger, rpc,
+    cg, claim, ledger, mcp, rpc,
     tx::{self, SOL},
 };
 
+/// The largest MCP message read, in bytes.
+const MCP_BODY: u64 = 65_536;
 /// Coingecko requests in flight at once while a wallet is audited.
 const FETCHERS: usize = 6;
 const INDEX: &str = include_str!("../site/index.html");
@@ -183,6 +187,73 @@ fn audit_json(wallet: &str) -> Result<Value, String> {
     Ok(json!({"wallet": wallet, "days": DAYS, "swaps": swaps, "totals": totals, "skipped": skipped}))
 }
 
+/// An audit record as one line of a tool answer: the swap, its verdict and its cost, without the
+/// references and the evidence (`audit_swap` gives those for one signature).
+pub fn swap_line(record: &Value) -> Value {
+    let costs = &record["costs"];
+    let mut line = json!({"router": ledger::router_of(record)});
+    for key in ["signature", "timestamp", "wallet", "relayer", "verdict", "gave", "got"] {
+        line[key] = record[key].clone();
+    }
+    for key in ["gave_usd", "got_usd", "cost_usd", "cost_pct", "cost_after_pct", "floor_pct", "side_payments_usd"] {
+        line[key] = costs[key].clone();
+    }
+    line
+}
+
+/// Runs one MCP tool. An error is the tool's failure in words the calling model can act on.
+fn tool(name: &str, arguments: &Value, ledger: &Path) -> Result<Value, String> {
+    match name {
+        "audit_swap" => {
+            let signature = arguments["signature"].as_str().filter(|s| valid_signature(s)).ok_or("signature must be a Solana transaction signature: 64 to 88 base58 characters")?;
+            audit_swap(&cg::Client::from_env()?, &rpc::Client::from_env()?, signature).map_err(|(_, e)| scrubbed(e))
+        }
+        "audit_wallet" => {
+            let wallet = arguments["wallet"].as_str().filter(|w| valid_address(w)).ok_or("wallet must be a Solana address: 32 to 44 base58 characters")?;
+            let mut body = audit_json(wallet).map_err(scrubbed)?;
+            body["swaps"] = body["swaps"].as_array().into_iter().flatten().map(swap_line).collect();
+            Ok(body)
+        }
+        _ => {
+            let mut body = ledger_json(ledger)?;
+            for (key, most) in [("routers", 15), ("fee_accounts", 15), ("worst", 10)] {
+                if let Some(rows) = body[key].as_array_mut() {
+                    rows.truncate(most);
+                }
+            }
+            body["worst"] = body["worst"].as_array().into_iter().flatten().map(swap_line).collect();
+            Ok(body)
+        }
+    }
+}
+
+/// `/mcp`: one JSON-RPC message per POST, answered as plain JSON.
+fn mcp_reply(request: &mut tiny_http::Request, ledger: &Path) -> Reply {
+    if *request.method() != tiny_http::Method::Post {
+        return reply("POST one JSON-RPC message", 405, "text/plain").with_header(tiny_http::Header::from_bytes("allow", "POST").expect("ascii header"));
+    }
+    // A browser page on another site must not drive this endpoint: an Origin, when sent, has to be the host itself.
+    let header = |name: &'static str| request.headers().iter().find(|h| h.field.equiv(name)).map(|h| h.value.as_str().to_string());
+    if let Some(origin) = header("origin")
+        && Some(origin.split("://").nth(1).unwrap_or("")) != header("host").as_deref()
+    {
+        return reply("origin not allowed", 403, "text/plain");
+    }
+    let mut body = String::new();
+    let mut reader = request.as_reader();
+    if (&mut reader).take(MCP_BODY + 1).read_to_string(&mut body).is_err() || body.len() as u64 > MCP_BODY {
+        return reply("the message is too large or not text", 413, "text/plain");
+    }
+    let message: Value = match serde_json::from_str::<Value>(&body) {
+        Ok(v) if v.is_object() => v,
+        _ => return json_reply(&json!({"jsonrpc": "2.0", "id": null, "error": {"code": -32700, "message": "the body must be one JSON-RPC message"}}), 400),
+    };
+    match mcp::handle(&message, &|name: &str, arguments: &Value| tool(name, arguments, ledger)) {
+        Some(response) => json_reply(&response, 200),
+        None => reply("", 202, "text/plain"),
+    }
+}
+
 /// An upstream error as the page gets it. The clients scrub their keys already; this is the second pass.
 fn scrubbed(mut message: String) -> String {
     for name in ["COINGECKO_API_KEY", "HELIUS_API_KEY"] {
@@ -274,8 +345,8 @@ pub fn run(port: u16, ledger: &Path, dev: bool) -> Result<(), String> {
         .map(|_| {
             let (server, page, kept, ledger) = (server.clone(), page.clone(), kept.clone(), ledger.to_path_buf());
             thread::spawn(move || {
-                while let Ok(request) = server.recv() {
-                    let response = respond(&request, &ledger, &page, dev, &kept);
+                while let Ok(mut request) = server.recv() {
+                    let response = if request.url().split('?').next() == Some("/mcp") { mcp_reply(&mut request, &ledger) } else { respond(&request, &ledger, &page, dev, &kept) };
                     let _ = request.respond(response);
                 }
             })

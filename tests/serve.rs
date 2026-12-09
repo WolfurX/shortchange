@@ -135,6 +135,21 @@ Data by CoinGecko API.
     assert_eq!(claim::text(&record("2kyuWhpu")), None);
 }
 
+/// A swap as one line of a tool answer: who, what, the verdict and the cost, without the evidence.
+#[test]
+fn swap_line_keeps_the_verdict_and_cost_only() {
+    let line = serve::swap_line(&record("2M8TSiZ5"));
+    assert!(line["signature"].as_str().unwrap().starts_with("2M8TSiZ5"));
+    assert_eq!(line["verdict"], "off_market");
+    assert!((line["gave_usd"].as_f64().unwrap() - 480.436387).abs() <= 0.0001);
+    assert!((line["cost_usd"].as_f64().unwrap() - 21.403227).abs() <= 0.0001);
+    assert!((line["cost_pct"].as_f64().unwrap() - 4.4550).abs() <= 0.0001);
+    assert!((line["floor_pct"].as_f64().unwrap() - 3.0464).abs() <= 0.0001);
+    assert_eq!(line["router"]["program"], FLASH);
+    assert!(line["gave"].is_array() && line["got"].is_array());
+    assert!(line.get("references").is_none() && line.get("programs").is_none());
+}
+
 #[test]
 fn signature_check() {
     assert!(serve::valid_signature("qiJibTZrP7RMcYN3ps4ba4ArZ252H1ENnr92ou9MseKZtciobrPJNsgaPf3UFNjGDmWuCFznZzymmxeDfoEjMeo"));
