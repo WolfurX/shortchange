@@ -295,6 +295,41 @@ swaps, median 0.92%, cost 1.29%, 13 off market. Relayers: `AgmLJBMD...` 93 swaps
 `5rHvzNXW` (17.0%, floor 14.7%): its route swapped 0.0013497 cbBTC for 0.00115664 of the bitcoin token
 `3NZ9JM...`, 14% under par, where other routes get 0.999. Wallet check on the relayed wallet: 60 swaps in 9.9 s.
 
+## Slice 4: one swap by signature, the evidence text, the 2026-12-01 CASH swap (2026-12-09, cd82d80)
+- `shortchange swap <signature> [--claim]`, `/api/swap?signature=`, page `/s/<signature>`; `src/claim.rs` writes
+  the evidence as plain text for a fill far off the market.
+- Fixture `qiJibTZr` (2026-12-01 12:59:30 UTC, Jupiter v6): 30,127.624793 CASH for 244.392565808 SOL. Hand-worked:
+  gave 30308.402220, got 18090.877946, cost 12217.524275 (40.3107%); after 28860.317157 / 18040.589363 / 10819.727793
+  (37.4900%). Found by `getBlockTime` binary search and a `getBlock` scan of the Orca CASH/SOL pool's minute.
+- Two parser rules it needed. SOL proceeds delivered to another account: the wallet received wrapped SOL, its own
+  SOL did not rise, and an account with no token changes gained the amount (within `MAX_RENT`): counted as proceeds
+  and listed in `delivered`. Fee in wrapped SOL: with SOL as one side, a wSOL send from the wallet to an account that
+  sends no tokens, at most 5% of the larger wSOL leg, is a side payment (this surfaced a 0.5% fee in `5qn9rjGa`).
+- The floor in USD is the cost on the side with the smaller percentage, on the page and in `ledger::worst`.
+
+## Slice 5: for agents and for a public box (2026-12-09)
+- MCP endpoint `/mcp` (`src/mcp.rs`, `tests/mcp.rs`): `audit_swap`, `audit_wallet`, `swap_cost_ledger`. Plain JSON
+  answers, no session, no stream; answers `initialize` (2025-03-26 to 2025-11-25) and `server/discover`
+  (2026-07-28, which dropped the handshake, sessions, ping and the GET stream). Shapes read from the specification.
+  Checked with Claude Code as the client: it called `audit_swap` and reported the hand-worked CASH figures.
+  Not done from the 2026-07-28 revision: the `MCP-Protocol-Version`, `Mcp-Method` and `Mcp-Name` header checks.
+- Names (`labels.json`, with a `sources` map): each address was read in the cited file by me, not taken from the
+  research report. A swap sent by a named relayer is filed under the app (`kind: relayer`), since FOMO sends through
+  the OKX router and DFlow. Lighthouse is infrastructure. Left unnamed for want of a source that is the project's
+  own or two independent ones: `GMGNreQc`, `term9YPb`, `hydHwdP5`, `58PMEdUA`, relayer `FHpcNSe6`, fee accounts
+  `8Xn4YW9v`, `Af35pWcC`, `9yj3zv`, and FOMO's helper program `6JM5ERw7` (not a router).
+- `serve --sample-every MINUTES [--pools 20] [--per-pool 5]`: the sampler runs inside the server.
+- Memory: the ledger page read the whole file per request, 809 MB at 69,000 lines (one day at 20 by 20 every
+  10 minutes). `ledger::read_slim` keeps whole records only for fills far off the market; the answer is cached
+  until the file grows, one computation at a time. 176 MB at 69,000 lines; same output as the full read on the
+  real ledger. `ledger::read` skips a line still being appended.
+- Spend guards (`src/guard.rs`): 10,000 Coingecko calls and 1,500 Helius requests per UTC day in the server (the
+  key allows 500,000 Coingecko calls a month), the sampler pauses at 6,000, 20 audits per client address in
+  10 minutes (the address is the peer, or the last `X-Forwarded-For` entry when the peer is loopback). The caps
+  are in memory: a restart starts the day's count again. Probed on a dummy-key instance: 429 at request 21,
+  a second address has its own count, `/.env`, `/.git/HEAD`, `/data/ledger.jsonl` and the dev route give 404.
+- Attribution: "Data by Coingecko API" linked to coingecko.com/en/api/, the name spelled as the brand guide spells it.
+
 ## Slice 1: files
 `Cargo.toml` (edition 2024; `serde_json` with `float_roundtrip`, `ureq` 3 with `json`; nothing else unless
 needed), `src/lib.rs`, `src/tx.rs` (parsed transaction to W's effect: gave, got, network fee, tips, side
