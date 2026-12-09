@@ -341,6 +341,15 @@ wallet `6iEXfU...`; repo private now, public with the submission; Earn edit afte
 - Checked: fingerprint equals `sha256sum` on the real file; one memo sent on mainnet from a scratch copy
   (`chCv2g8XxHtb...`, slot 479232622, fee 5,000 lamports, the memo in the program log).
 
+## The above-market guard (2026-12-09, 6677010)
+The first full re-audit (2,878 lines) put DFlow at a cost of -12.5% of volume. Three records came back far above the
+market on both sides: `2VsDfzNK` (243.90 USDC for a token worth 2,241 USD at Coingecko's price: a receipt token
+minted for a deposit, 9 times its issue price), `4ApKKwyq` (three other accounts sent the wallet 4 SOL in the same
+transaction, so it netted 5 SOL out for 9 SOL of tokens) and `2WWnmp57` (`HkRQ6Q`, the reference 0.72 of the traded
+price with steady candles). Rule: `max(cost_pct, cost_after_pct) <= -10` is verdict `above_market`, not counted.
+Six records between -3% and -10% on both sides stay judged. The mirror case (a transaction that holds more than a
+swap and so reads as far off the market) is not caught by a rule; the evidence lists every receiver so a reader sees it.
+
 ## Slice 1: files
 `Cargo.toml` (edition 2024; `serde_json` with `float_roundtrip`, `ureq` 3 with `json`; nothing else unless
 needed), `src/lib.rs`, `src/tx.rs` (parsed transaction to W's effect: gave, got, network fee, tips, side
