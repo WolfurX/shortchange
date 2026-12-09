@@ -121,7 +121,7 @@ pub fn text(record: &Value) -> Option<String> {
         number(&costs["floor_pct"])?,
     ));
 
-    out.push_str("Reference prices: closes of CoinGecko onchain minute candles.\n");
+    out.push_str("Reference prices: closes of Coingecko onchain minute candles.\n");
     let mut references: Vec<&Value> = list("references").iter().collect();
     references.sort_by_key(|r| r["mint"] == SOL);
     for before in references {
@@ -136,6 +136,6 @@ pub fn text(record: &Value) -> Option<String> {
             clock(after["candle_ts"].as_i64()?)
         ));
     }
-    out.push_str(&format!("USDC and USDT are taken at $1.00.\n\nTransaction: https://solscan.io/tx/{signature}\nData by CoinGecko API.\n"));
+    out.push_str(&format!("USDC and USDT are taken at $1.00.\n\nTransaction: https://solscan.io/tx/{signature}\nData by Coingecko API.\n"));
     Some(out)
 }

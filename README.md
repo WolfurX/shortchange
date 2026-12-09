@@ -1,12 +1,12 @@
 # Shortchange
 
 An agent that audits Solana swaps after they land. It reads what a wallet gave and got from the
-transaction itself, prices both sides at the CoinGecko minute candle before the swap and again at the
-one after, and says how much never came back. It samples CoinGecko's trending Solana pools on its own
+transaction itself, prices both sides at the Coingecko minute candle before the swap and again at the
+one after, and says how much never came back. It samples Coingecko's trending Solana pools on its own
 and keeps a public ledger of what swaps cost per app, router and fee account. Any wallet or single
 swap can be checked on request, by a person on the page or by another AI agent over MCP.
 
-Built for the CoinGecko Long Tail hackathon, AI Agents track.
+Built for the Coingecko Long Tail hackathon, AI Agents track.
 
 ![The ledger: cost by app and router, accounts that take a cut, fills furthest off the market](docs/ledger.png)
 
@@ -36,7 +36,7 @@ shortchange swap qiJibTZrP7RMcYN3ps4ba4ArZ252H1ENnr92ou9MseKZtciobrPJNsgaPf3UFNj
 
 ## Run it
 
-Needs Rust 1.88 or newer, a CoinGecko pro API key (the onchain endpoints) and a Helius API key.
+Needs Rust 1.88 or newer, a Coingecko pro API key (the onchain endpoints) and a Helius API key.
 
 ```
 cp .env.example .env          # then put the two keys in it
@@ -80,9 +80,9 @@ Client configuration:
 It answers both the `initialize` handshake (protocol revisions 2025-03-26 to 2025-11-25) and
 `server/discover` (2026-07-28). Tested with Claude Code as the client.
 
-## How CoinGecko API is used
+## How Coingecko API is used
 
-Every price in an audit is a CoinGecko onchain candle, and the agent's sample comes from CoinGecko's
+Every price in an audit is a Coingecko onchain candle, and the agent's sample comes from Coingecko's
 trending pools. All calls go to `pro-api.coingecko.com/api/v3/onchain/networks/solana`:
 
 | Endpoint | Used for |
@@ -93,7 +93,7 @@ trending pools. All calls go to `pro-api.coingecko.com/api/v3/onchain/networks/s
 | `/pools/{pool}/trades` | recent swaps of a trending pool: the signatures to audit |
 | `/wallets/{address}/trades` | a wallet's recent swaps for the wallet check |
 
-CoinGecko's trade rows are used to find swaps, never for amounts: a route through a pool that is not
+Coingecko's trade rows are used to find swaps, never for amounts: a route through a pool that is not
 indexed is missing from the rows, so amounts always come from the transaction.
 
 ## How Solana is used
@@ -127,4 +127,4 @@ transactions and candles saved from the two APIs.
 
 ![The swap page on a phone](docs/swap-phone.png)
 
-Data by [CoinGecko API](https://www.coingecko.com/en/api). Transactions read from Solana.
+Data by [Coingecko API](https://www.coingecko.com/en/api/). Transactions read from Solana.

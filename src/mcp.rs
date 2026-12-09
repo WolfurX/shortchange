@@ -6,7 +6,7 @@ use serde_json::{Value, json};
 
 const LEGACY: [&str; 3] = ["2025-11-25", "2025-06-18", "2025-03-26"];
 const CURRENT: &str = "2026-07-28";
-const INSTRUCTIONS: &str = "Shortchange audits Solana swaps after the fact against CoinGecko minute candles. After a swap, call audit_swap with its signature: it returns what went in, what came back, the cost against the market a minute before and a minute after, and a verdict. Every figure comes from the transaction and the candles.";
+const INSTRUCTIONS: &str = "Shortchange audits Solana swaps after the fact against Coingecko minute candles. After a swap, call audit_swap with its signature: it returns what went in, what came back, the cost against the market a minute before and a minute after, and a verdict. Every figure comes from the transaction and the candles.";
 
 fn info() -> Value {
     json!({"name": "shortchange", "title": "Shortchange", "version": env!("CARGO_PKG_VERSION")})
@@ -18,7 +18,7 @@ pub fn tools() -> Value {
         {
             "name": "audit_swap",
             "title": "Audit one swap",
-            "description": "Audit one Solana swap transaction after it landed. Returns what the owner of the funds gave (input, network fee, tips, side payments with their receivers) and got, both valued in USD at the CoinGecko minute candle before the swap and again at the one after, the cost in USD and percent, the reference prices used, the router program, and a verdict: in_line, off_market (3% or more under the market on both sides), unsteady_market, one_sided, no_reference or token_for_token. For off_market the field claim holds the evidence as plain text.",
+            "description": "Audit one Solana swap transaction after it landed. Returns what the owner of the funds gave (input, network fee, tips, side payments with their receivers) and got, both valued in USD at the Coingecko minute candle before the swap and again at the one after, the cost in USD and percent, the reference prices used, the router program, and a verdict: in_line, off_market (3% or more under the market on both sides), unsteady_market, one_sided, no_reference or token_for_token. For off_market the field claim holds the evidence as plain text.",
             "inputSchema": {"type": "object", "properties": {"signature": {"type": "string", "description": "The transaction signature, base58."}}, "required": ["signature"], "additionalProperties": false}
         },
         {
@@ -30,7 +30,7 @@ pub fn tools() -> Value {
         {
             "name": "swap_cost_ledger",
             "title": "Read the swap cost ledger",
-            "description": "The running ledger of sampled Solana swaps from CoinGecko's trending pools: what swaps cost against the market per router program and per fee account, the totals, and the fills furthest off the market.",
+            "description": "The running ledger of sampled Solana swaps from Coingecko's trending pools: what swaps cost against the market per router program and per fee account, the totals, and the fills furthest off the market.",
             "inputSchema": {"type": "object", "additionalProperties": false}
         }
     ])

@@ -122,13 +122,13 @@ Short by $12,217.52, 40.31% of what went in, at the market price in the minute b
 Short by $10,819.73, 37.49%, at the market price in the minute after it.
 On both sides of the swap it came back at least 37.49% under the market.
 
-Reference prices: closes of CoinGecko onchain minute candles.
+Reference prices: closes of Coingecko onchain minute candles.
 - CASHx9KJUStyftLFWGvEVf59SGeG9sh5FfcnZMVPCASH: $1.00087570 at 12:58 UTC, $0.95282492 at 13:00 UTC
 - SOL: $74.02384719 at 12:58 UTC, $73.81807750 at 13:00 UTC
 USDC and USDT are taken at $1.00.
 
 Transaction: https://solscan.io/tx/qiJibTZrP7RMcYN3ps4ba4ArZ252H1ENnr92ou9MseKZtciobrPJNsgaPf3UFNjGDmWuCFznZzymmxeDfoEjMeo
-Data by CoinGecko API.
+Data by Coingecko API.
 ";
     assert_eq!(claim::text(&record("qiJibTZr")).as_deref(), Some(expected));
     // A fill in line with the market has no claim.

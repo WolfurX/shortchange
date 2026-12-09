@@ -180,9 +180,9 @@ summary:active{background:var(--line)}
   <details id="method">
     <summary>How this is measured</summary>
     <p>Amounts come from the transaction itself: the wallet's balance changes on Solana. Everything it gave up counts (the input, the network fee, tips and side payments to third parties, in SOL or in a token), and everything it received. When a relayer sent the transaction, the swap is read from the co-signer whose funds moved, and the relayer's network fee is not that wallet's cost.</p>
-    <p>Both sides are valued in USD at the reference: the close of the CoinGecko minute candle before the swap, with SOL priced from the busiest SOL/USDC pool and USDC and USDT at 1.00. The cost is gave less got. With no candle in the 3 minutes before the swap there is no verdict.</p>
+    <p>Both sides are valued in USD at the reference: the close of the Coingecko minute candle before the swap, with SOL priced from the busiest SOL/USDC pool and USDC and USDT at 1.00. The cost is gave less got. With no candle in the 3 minutes before the swap there is no verdict.</p>
     <p>A fast token can move more than the cost within a minute. So each swap is priced again at the first candle after it, and the floor is the smaller of the two costs. A fill is called far off market only when its floor is 3% or more. When the reference itself moved more than 10% between the two candles, the fill is not judged and stays out of the ledger.</p>
-    <p>The ledger samples recent swaps from CoinGecko's trending Solana pools. It groups them by who routed them and by the accounts that received side payments from 3 or more wallets. A swap sent by a named app's relayer is filed under the app; every other swap under its router program, the first program in the transaction that is not a system, token or assertion program.</p>
+    <p>The ledger samples recent swaps from Coingecko's trending Solana pools. It groups them by who routed them and by the accounts that received side payments from 3 or more wallets. A swap sent by a named app's relayer is filed under the app; every other swap under its router program, the first program in the transaction that is not a system, token or assertion program.</p>
     <h3>Limits</h3>
     <ul>
       <li>On a token with a single pool, a swap's own lasting price impact shows up as the price after it, so the fill reads as in line.</li>
@@ -195,7 +195,7 @@ summary:active{background:var(--line)}
   </details>
   <noscript><p>This page needs JavaScript to read the ledger.</p></noscript>
 </main>
-<footer class="foot"><p>Data by <a href="https://www.coingecko.com/en/api" rel="noopener">CoinGecko API</a>. Transactions read from Solana.</p></footer>
+<footer class="foot"><p>Data by <a href="https://www.coingecko.com/en/api/" rel="noopener">Coingecko API</a>. Transactions read from Solana.</p></footer>
 <script>
 (() => {
   const SOL = 'So11111111111111111111111111111111111111112';
