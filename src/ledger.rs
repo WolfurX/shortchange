@@ -5,15 +5,18 @@ use std::{fs, path::Path};
 use serde_json::{Map, Value, json};
 
 /// Programs every swap runs through whatever the router: they say nothing about who routed it.
-const INFRASTRUCTURE: [&str; 5] = [
+const INFRASTRUCTURE: [&str; 6] = [
     "11111111111111111111111111111111",
     "ComputeBudget111111111111111111111111111111",
     "ATokenGPvbdGVxr1b2hvZbsiqW5xWH25efTNsLJA8knL",
     "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA",
     "TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb",
+    // Lighthouse: asserts on balances after the swap, routes nothing.
+    "L2TExMFKdjpN9kozasaurPirfHy9P8sbXoAN1qA3S95",
 ];
 
-/// Hand-checked names of programs and fee accounts. Nothing is named that is not in this file.
+/// Names of programs, relayers and fee accounts, each checked against the source `sources` gives for
+/// it. Nothing is named that is not in this file.
 const LABELS: &str = include_str!("../labels.json");
 
 /// The records of a ledger file, one JSON object per line.
@@ -63,16 +66,25 @@ fn stats(records: &[&Value]) -> Map<String, Value> {
 /// A receiver whose typical take is under this share of the swap is collecting dust, not a cut.
 const MIN_SHARE_PCT: f64 = 0.05;
 
-/// The first program of a record that is not infrastructure.
-fn router(record: &Value) -> Option<&str> {
-    record["programs"].as_array()?.iter().filter_map(Value::as_str).find(|p| !INFRASTRUCTURE.contains(p))
+/// Who a record's swap is filed under, with the label group that names it: a relayer with a name
+/// (an app that sends its users' swaps, through whichever router), else the first program that is
+/// not infrastructure.
+fn router<'a>(record: &'a Value, labels: &Value) -> Option<(&'a str, &'static str)> {
+    if let Some(relayer) = record["relayer"].as_str().filter(|r| labels["relayers"][*r].is_string()) {
+        return Some((relayer, "relayers"));
+    }
+    let program = record["programs"].as_array()?.iter().filter_map(Value::as_str).find(|p| !INFRASTRUCTURE.contains(p))?;
+    Some((program, "programs"))
 }
 
-/// The record's router as `program` and its hand-checked `name`, each null when there is none.
+/// The record's router as `program` (the address it is filed under), `kind` (`program` or `relayer`)
+/// and its checked `name`, each null when there is none.
 pub fn router_of(record: &Value) -> Value {
     let labels: Value = serde_json::from_str(LABELS).unwrap_or(Value::Null);
-    let program = router(record);
-    json!({"program": program, "name": program.map_or(Value::Null, |p| labels["programs"][p].clone())})
+    match router(record, &labels) {
+        Some((address, group)) => json!({"program": address, "kind": group.trim_end_matches('s'), "name": labels[group][address]}),
+        None => json!({"program": null, "kind": null, "name": null}),
+    }
 }
 
 /// Every side payment of a record (SOL and token) as (receiver, usd).
@@ -92,21 +104,22 @@ pub fn aggregate(records: &[Value], min_wallets: usize) -> Value {
     let name = |group: &str, key: &str| labels[group][key].clone();
     let counted: Vec<&Value> = records.iter().filter(|r| r["verdict"] == "in_line" || r["verdict"] == "off_market").collect();
 
-    let mut programs: Vec<(&str, Vec<&Value>)> = Vec::new();
+    let mut programs: Vec<(&str, &str, Vec<&Value>)> = Vec::new();
     for record in &counted {
-        let Some(program) = router(record) else { continue };
-        match programs.iter_mut().find(|p| p.0 == program) {
-            Some(p) => p.1.push(record),
-            None => programs.push((program, vec![record])),
+        let Some((address, group)) = router(record, &labels) else { continue };
+        match programs.iter_mut().find(|p| p.0 == address) {
+            Some(p) => p.2.push(record),
+            None => programs.push((address, group, vec![record])),
         }
     }
-    programs.sort_by(|a, b| b.1.len().cmp(&a.1.len()).then(a.0.cmp(b.0)));
+    programs.sort_by(|a, b| b.2.len().cmp(&a.2.len()).then(a.0.cmp(b.0)));
     let routers: Vec<Value> = programs
         .iter()
-        .map(|(program, group)| {
-            let mut row = stats(group);
-            row.insert("program".into(), json!(program));
-            row.insert("name".into(), name("programs", program));
+        .map(|(address, group, swaps)| {
+            let mut row = stats(swaps);
+            row.insert("program".into(), json!(address));
+            row.insert("kind".into(), json!(group.trim_end_matches('s')));
+            row.insert("name".into(), name(group, address));
             Value::Object(row)
         })
         .collect();

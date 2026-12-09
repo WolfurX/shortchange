@@ -78,9 +78,10 @@ pub fn text(record: &Value) -> Option<String> {
     let signature = record["signature"].as_str()?;
     let (y, mo, d, h, mi, s) = civil(record["timestamp"].as_i64()?);
     let router = ledger::router_of(record);
+    let role = if router["kind"] == "relayer" { "App" } else { "Router" };
     let router = router["name"].as_str().or(router["program"].as_str()).unwrap_or("unknown");
 
-    let mut out = format!("Swap {signature}\n{y}-{mo:02}-{d:02} {h:02}:{mi:02}:{s:02} UTC. Wallet {}. Router: {router}.", record["wallet"].as_str()?);
+    let mut out = format!("Swap {signature}\n{y}-{mo:02}-{d:02} {h:02}:{mi:02}:{s:02} UTC. Wallet {}. {role}: {router}.", record["wallet"].as_str()?);
     if let Some(relayer) = record["relayer"].as_str() {
         out.push_str(&format!(" Sent by relayer {relayer}."));
     }

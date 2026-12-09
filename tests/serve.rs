@@ -45,7 +45,7 @@ fn worst_list_holds_the_one_off_market_fill() {
     let floor_usd = fill["floor_usd"].as_f64().unwrap();
     assert!((floor_usd - 14.385511).abs() <= 0.001, "floor_usd: {floor_usd}");
     assert_eq!(fill["router"]["program"], FLASH);
-    assert!(fill["router"]["name"].is_null());
+    assert_eq!(fill["router"]["name"], "Axiom");
     // The whole record rides along.
     assert_eq!(fill["verdict"], "off_market");
     assert!(fill["costs"]["gave_usd"].is_number());

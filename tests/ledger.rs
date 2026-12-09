@@ -16,7 +16,10 @@ const FEE_ACCOUNT: &str = "8Xn4YW9vTrW3MXkLdT2vbxd3ykcpMQK5iy9RuD146H6y";
 fn record(name: &str) -> Value {
     let path = format!("{}/fixtures/{name}.json", env!("CARGO_MANIFEST_DIR"));
     let fixture: Value = serde_json::from_str(&fs::read_to_string(path).unwrap()).unwrap();
-    let effect = tx::effect(&fixture["transaction"], fixture["wallet"].as_str().unwrap()).unwrap();
+    let effect = match fixture.get("rpc_transaction") {
+        Some(rpc) => tx::relayed(&fixture["transaction"], &tx::signers(rpc)).unwrap(),
+        None => tx::effect(&fixture["transaction"], fixture["wallet"].as_str().unwrap()).unwrap(),
+    };
     let tokens = &fixture["coingecko_minute_candles"];
     let sol = audit::candles(&fixture["sol_reference"]["candles"]);
     let mut json = audit::audit(&effect, |mint| audit::candles(&tokens[mint]), &sol).to_json();
@@ -55,15 +58,17 @@ fn totals_and_routers() {
     assert_eq!(jupiter["swaps"], 1);
     close(&jupiter["volume_usd"], 50.210701, 0.0001, "Jupiter volume");
 
+    // Names come from labels.json, each checked against a source that shows the address (README).
     let flash = router(&out, FLASH);
-    assert!(flash["name"].is_null());
+    assert_eq!(flash["name"], "Axiom");
+    assert_eq!(flash["kind"], "program");
     assert_eq!(flash["swaps"], 1);
     assert_eq!(flash["wallets"], 1);
     close(&flash["volume_usd"], 480.436387, 0.0001, "FLASH volume");
     assert_eq!(flash["off_market"], 1);
 
     let b311 = router(&out, B311);
-    assert!(b311["name"].is_null());
+    assert_eq!(b311["name"], "Binance Wallet");
     assert_eq!(b311["swaps"], 3);
     assert_eq!(b311["wallets"], 1);
     close(&b311["volume_usd"], 136.510573, 0.0001, "B311 volume");
@@ -100,4 +105,38 @@ fn records_without_a_verdict_on_the_price_do_not_count() {
     let out = ledger::aggregate(&records, 1);
     assert_eq!(out["totals"]["swaps"], 5);
     assert_eq!(router(&out, FLASH)["swaps"], 1);
+}
+
+/// A swap sent by a relayer with a name is the app's, whichever router the app sent it through:
+/// `3Xvo78UZ` went through the OKX router, sent by FOMO's fee payer. A relayer without a name leaves
+/// the swap with its program: `2YRR4tv5` ran the pump.fun app's program.
+#[test]
+fn a_named_relayer_is_the_app() {
+    let records = [record("3Xvo78UZ"), record("2YRR4tv5")];
+    let out = ledger::aggregate(&records, 1);
+    let rows = out["routers"].as_array().unwrap();
+    assert_eq!(rows.len(), 2);
+    let fomo = router(&out, "AgmLJBMDCqWynYnQiPCuj9ewsNNsBJXyzoUhD9LJzN51");
+    assert_eq!(fomo["name"], "FOMO");
+    assert_eq!(fomo["kind"], "relayer");
+    assert_eq!(fomo["swaps"], 1);
+    close(&fomo["volume_usd"], 16.0, 0.0001, "FOMO volume");
+    let pump = router(&out, "6Vo3245eszAb5wuqEMw8mGdbfRUdKbHhDHP5LcaGuTAB");
+    assert_eq!(pump["name"], "pump.fun app");
+    assert_eq!(pump["kind"], "program");
+    close(&pump["volume_usd"], 25.648606, 0.0001, "pump.fun app volume");
+
+    assert_eq!(ledger::router_of(&records[0])["name"], "FOMO");
+    // The fee accounts carry their names too.
+    let fees = out["fee_accounts"].as_array().unwrap();
+    assert_eq!(fees.iter().find(|a| a["receiver"] == "R4rNJHaffSUotNmqSKNEfDcJE8A7zJUkaoM5Jkd7cYX").unwrap()["name"], "FOMO");
+    assert_eq!(fees.iter().find(|a| a["receiver"] == "KfHbT5Jrr5SV3CDkQVCLiSNWyVv5DmuVaCzbAHrzMFQ").unwrap()["name"], "pump.fun app");
+}
+
+/// Lighthouse only asserts on balances; it routes nothing, so it never names a swap.
+#[test]
+fn an_assertion_program_is_not_a_router() {
+    let record = json!({"wallet": "w", "verdict": "in_line", "costs": {"gave_usd": 1.0, "cost_usd": 0.0, "cost_pct": 0.0},
+        "programs": ["L2TExMFKdjpN9kozasaurPirfHy9P8sbXoAN1qA3S95", "JUP6LkbZbjS1jKKwapdHNy74zcZ3tLUZoi5QNyVTaV4"]});
+    assert_eq!(ledger::router_of(&record)["name"], "Jupiter v6");
 }
