@@ -1,5 +1,8 @@
 # Shortchange
 
+**Closed on 2026-12-23.** The live app and its MCP endpoint at shortchange.pages.dev were shut down
+after the hackathon, so the links below no longer answer. The code, the method and the tests stay here.
+
 An agent that audits Solana swaps after they land. It reads what a wallet gave and got from the
 transaction itself, prices both sides at the Coingecko minute candle before the swap and again at the
 one after, and says how much never came back. It samples Coingecko's trending Solana pools on its own
